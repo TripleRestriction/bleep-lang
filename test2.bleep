@@ -1,2 +1,4 @@
-print "oi" + "\n"
-print 67 + 69 + "\n"
+print 2 ** 690 + "\n"
+print (3 + 4) * 2 + "\n"
+print (true != false) + "\n"
+print true == false + "\n" # error, can't add str to bool 

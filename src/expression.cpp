@@ -1,6 +1,7 @@
 #include "expression.hpp"
 #include "logger.hpp"
 #include "token.hpp"
+#include <cmath>
 #include <format>
 #include <string>
 #include <variant>
@@ -62,6 +63,11 @@ TokenValue BinaryExpr::eval() const
     if (l_num && r_num)
       return *l_num * *r_num;
     break;
+  case TOKEN_TYPE::POWER:
+    op = "POWER";
+    if (l_num && r_num)
+      return std::pow(*l_num, *r_num);
+    break;
   case TOKEN_TYPE::DIVIDE:
     op = "DIVIDE";
     // yes that's how you divide by 0 all problems solved
@@ -96,6 +102,18 @@ TokenValue BinaryExpr::eval() const
       return *l_str == *r_str;
     if (l_bool && r_bool)
       return *l_bool == *r_bool;
+    if (std::get_if<std::monostate>(&l_val) &&
+        std::get_if<std::monostate>(&r_val))
+      return true;
+    break;
+  case TOKEN_TYPE::NOT_EQUAL:
+    op = "NOT_EQUAL";
+    if (l_num && r_num)
+      return *l_num != *r_num;
+    if (l_str && r_str)
+      return *l_str != *r_str;
+    if (l_bool && r_bool)
+      return *l_bool != *r_bool;
     if (std::get_if<std::monostate>(&l_val) &&
         std::get_if<std::monostate>(&r_val))
       return true;

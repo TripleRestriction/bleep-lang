@@ -11,7 +11,7 @@ std::ostream &operator<<(std::ostream &os, const TokenValue &value)
   } else if (std::holds_alternative<std::string>(value)) {
     os << std::get<std::string>(value);
   } else if (std::holds_alternative<bool>(value)) {
-    os << std::get<bool>(value);
+    os << (std::get<bool>(value) ? "true" : "false");
   }
 
   return os;

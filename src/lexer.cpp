@@ -1,4 +1,5 @@
 #include "lexer.hpp"
+#include "logger.hpp"
 #include "token.hpp"
 #include <cctype>
 #include <cstdio>
@@ -98,13 +99,13 @@ std::vector<Token> Lexer::do_lexing()
 
     case '[':
       tokens.push_back({TOKEN_TYPE::LEFT_BRAKET, std::monostate{}, crnt_line,
-                        crnt_col, "{"});
+                        crnt_col, "["});
       crnt_col++;
       break;
 
     case '}':
       tokens.push_back({TOKEN_TYPE::RIGHT_BRACE, std::monostate{}, crnt_line,
-                        crnt_col, "}"});
+                        crnt_col, "]"});
       crnt_col++;
       break;
 
@@ -267,14 +268,13 @@ std::vector<Token> Lexer::do_lexing()
         handle_number(i, crnt_line, crnt_col);
         i--;
         break;
-      } else if (std::isalnum(ch) || ch == '_') {
+      } else if (std::isalnum(static_cast<unsigned char>(ch)) || ch == '_') {
         handle_words(i, crnt_line, crnt_col);
         i--;
         break;
       } else {
-        std::cerr << "Error: Invalid character on line: " << crnt_line
-                  << " col: " << crnt_col << std::endl;
-        std::exit(EXIT_FAILURE);
+        bleep_log::log_error(crnt_line, crnt_col,
+                             "Invalid character found while lexing");
       }
     }
   }
@@ -323,9 +323,7 @@ void Lexer::handle_string(size_t &i, size_t &crntline, size_t &col)
         col += 2;
         continue;
       default:
-        std::cerr << "unhandled '\\' found in: " << crntline << " col: " << col
-                  << std::endl;
-        std::exit(EXIT_FAILURE);
+        bleep_log::log_error(crntline, col, "Stray \\ found while lexing");
         break;
       }
     } else {
@@ -341,9 +339,8 @@ void Lexer::handle_string(size_t &i, size_t &crntline, size_t &col)
                       std::string_view(code).substr(begin, i - begin)});
     col++;
   } else {
-    std::cerr << "Not terminated string at line: " << startline
-              << " col: " << startcol << std::endl;
-    std::exit(EXIT_FAILURE);
+    bleep_log::log_error(startline, startcol,
+                         "Non-terminated string found while lexing");
   }
 }
 
@@ -366,9 +363,8 @@ void Lexer::handle_number(size_t &i, size_t &crntline, size_t &col)
     tokens.push_back({TOKEN_TYPE::NUMBER, number, crntline, startcol,
                       std::string_view(code).substr(begin, i - begin)});
   } else {
-    std::cerr << "Invalid number at line: " << crntline << " col: " << startcol
-              << std::endl;
-    std::exit(EXIT_FAILURE);
+    bleep_log::log_error(crntline, startcol,
+                         "Invalid number found while lexing");
   }
 }
 

@@ -92,16 +92,25 @@ std::unique_ptr<Expr> Parser::do_expr_prefix(const Token &tk)
 {
   if (tk.type == TOKEN_TYPE::NUMBER) {
     return std::make_unique<TokenValuExpr>(std::get<double>(tk.value));
-  }
-  if (tk.type == TOKEN_TYPE::STRING) {
+  } else if (tk.type == TOKEN_TYPE::STRING) {
     return std::make_unique<TokenValuExpr>(std::get<std::string>(tk.value));
+  } else if (tk.type == TOKEN_TYPE::TRUE || tk.type == TOKEN_TYPE::FALSE) {
+    // need to do tk.type ==  TOKEN_TYPE::TRUE because the lexer does not store
+    // boolean values of true and false :P
+    return std::make_unique<TokenValuExpr>(tk.type == TOKEN_TYPE::TRUE);
   } else if (tk.type == TOKEN_TYPE::MINUS || tk.type == TOKEN_TYPE::NOT ||
              tk.type == TOKEN_TYPE::INCREMENT ||
              tk.type == TOKEN_TYPE::DECREMENT || tk.type == TOKEN_TYPE::PLUS) {
     return std::make_unique<UnaryExpr>(tk, do_expression(110));
   } else if (tk.type == TOKEN_TYPE::LEFT_PAREN) {
-    bleep_log::log_error(tk.line_number, tk.col_number,
-                         "TODO: Add parenthesis support");
+    auto expr = do_expression(0);
+    if (peek().type != TOKEN_TYPE::RIGHT_PAREN) {
+      bleep_log::log_error(tk.line_number, tk.col_number,
+                           "Non-terminated left parenthesis");
+    }
+    // consume the )
+    advance();
+    return expr;
   } else {
     bleep_log::log_error(tk.line_number, tk.col_number,
                          "Invalid first token for expression");
@@ -117,7 +126,22 @@ std::unique_ptr<Expr> Parser::do_expr_infix(std::unique_ptr<Expr> left,
   }
   if (op.type == TOKEN_TYPE::LEFT_PAREN) {
     bleep_log::log_error(op.line_number, op.col_number,
-                         "TODO: Add parenthesis support");
+                         "TODO: Function calls!");
+    // std::vector<std::unique_ptr<Expr>> args;
+    // if (peek().type != TOKEN_TYPE::RIGHT_PAREN) {
+    //   while (true) {
+    //     args.push_back(do_expression(0));
+    //     if (peek().type == TOKEN_TYPE::COMMA) {
+    //       advance();
+    //     } else {
+    //       break;
+    //     }
+    //   }
+    // }
+    // if (peek().type != TOKEN_TYPE::RIGHT_PAREN) {
+    //   bleep_log::log_error(peek().line_number, peek().col_number,
+    //                        "Expected ')' after arguments");
+    // }
   } else {
     bleep_log::log_error(op.line_number, op.col_number,
                          "Invalid first token for binary expression " +
