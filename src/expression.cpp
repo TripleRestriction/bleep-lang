@@ -1,4 +1,5 @@
 #include "expression.hpp"
+#include "environment.hpp"
 #include "logger.hpp"
 #include "token.hpp"
 #include <cmath>
@@ -18,15 +19,48 @@ TokenValuExpr::TokenValuExpr(TokenValue value) : value(value)
 {
 }
 
-TokenValue TokenValuExpr::eval() const
+TokenValue TokenValuExpr::eval(Environment &env) const
 {
   return value;
 }
 
-TokenValue BinaryExpr::eval() const
+TokenValue BinaryExpr::eval(Environment &env) const
 {
-  TokenValue l_val = left->eval();
-  TokenValue r_val = right->eval();
+
+  // if (t.type == TOKEN_TYPE::EQUAL) { //
+  //   TokenValue r_val = right->eval(env);
+  //   // env.variable_create(left->t.value, TokenValue val, bool is_mutable,
+  //   //                     size_t linenum, size_t colnum)
+  // }
+
+  TokenValue l_val = left->eval(env);
+
+  // doing it before evaluating right arm for short circuiting
+  if (t.type == TOKEN_TYPE::COND_AND || t.type == TOKEN_TYPE::COND_OR) {
+    const auto *l_bool = std::get_if<bool>(&l_val);
+    if (!l_bool) {
+      bleep_log::log_error(t.line_number, t.col_number,
+                           "Expected bool, got something that is not a bool");
+    }
+    if (t.type == TOKEN_TYPE::COND_AND && !*l_bool) {
+      // short circuiting, if l isn't true then return false before evaluating r
+      return false;
+    }
+    if (t.type == TOKEN_TYPE::COND_OR && *l_bool) {
+      // similary, if l is true then return true before evaluating r arm (||)
+      return false;
+    }
+
+    TokenValue r_val = right->eval(env);
+    const auto *r_bool = std::get_if<bool>(&r_val);
+    if (!r_bool) {
+      bleep_log::log_error(t.line_number, t.col_number,
+                           "Expected bool, got something that is not a bool");
+    }
+    return *r_bool;
+  }
+
+  TokenValue r_val = right->eval(env);
 
   const auto *l_num = std::get_if<double>(&l_val);
   const auto *r_num = std::get_if<double>(&r_val);
@@ -145,9 +179,9 @@ TokenValue BinaryExpr::eval() const
                        "Unsupported operands for operator type " + op);
 }
 
-TokenValue UnaryExpr::eval() const
+TokenValue UnaryExpr::eval(Environment &env) const
 {
-  TokenValue r_val = right->eval();
+  TokenValue r_val = right->eval(env);
 
   const auto *r_num = std::get_if<double>(&r_val);
   const auto *r_bool = std::get_if<bool>(&r_val);
@@ -194,4 +228,14 @@ TokenValue UnaryExpr::eval() const
   bleep_log::log_error(t.line_number, t.col_number,
                        "Unsupported operand for unary operator " + op);
   return std::monostate{};
+}
+
+ScalarExpr::ScalarExpr(Token t) : t(t)
+{
+}
+
+TokenValue ScalarExpr::eval(Environment &env) const
+{
+  return env.variable_lookup(std::get<std::string>(t.value), t.line_number,
+                             t.col_number);
 }

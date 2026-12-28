@@ -3,6 +3,7 @@ enum TOKEN_TYPE {
   BOOL,
   STR,
   FOR,
+  VAR,
   WHILE,
   IF,
   ELSE,
