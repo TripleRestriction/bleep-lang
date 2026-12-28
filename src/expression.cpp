@@ -1,0 +1,179 @@
+#include "expression.hpp"
+#include "logger.hpp"
+#include "token.hpp"
+#include <format>
+#include <string>
+#include <variant>
+BinaryExpr::BinaryExpr(std::unique_ptr<Expr> l, Token t,
+                       std::unique_ptr<Expr> r)
+    : left(std::move(l)), right(std::move(r)), t(t)
+{
+}
+UnaryExpr::UnaryExpr(Token t, std::unique_ptr<Expr> r)
+    : t(t), right(std::move(r))
+{
+}
+TokenValuExpr::TokenValuExpr(TokenValue value) : value(value)
+{
+}
+
+TokenValue TokenValuExpr::eval() const
+{
+  return value;
+}
+
+TokenValue BinaryExpr::eval() const
+{
+  TokenValue l_val = left->eval();
+  TokenValue r_val = right->eval();
+
+  const auto *l_num = std::get_if<double>(&l_val);
+  const auto *r_num = std::get_if<double>(&r_val);
+  const auto *l_str = std::get_if<std::string>(&l_val);
+  const auto *r_str = std::get_if<std::string>(&r_val);
+  const auto *l_bool = std::get_if<bool>(&l_val);
+  const auto *r_bool = std::get_if<bool>(&r_val);
+
+  std::string op;
+
+  switch (t.type) {
+  case TOKEN_TYPE::PLUS:
+    op = "PLUS";
+    if (l_num && r_num)
+      return *l_num + *r_num;
+    if (l_str && r_str)
+      return *l_str + *r_str;
+    if (l_str && r_num)
+      return std::format("{}{}", *l_str, *r_num);
+    if (l_str && r_bool)
+      return std::format("{}{}", *l_str, *r_bool);
+    if (l_num && r_str)
+      return std::format("{}{}", *l_num, *r_str);
+    if (l_bool && r_str)
+      return std::format("{}{}", *l_bool, *r_str);
+    break;
+  case TOKEN_TYPE::MINUS:
+    op = "MINUS";
+    if (l_num && r_num)
+      return *l_num - *r_num;
+    break;
+  case TOKEN_TYPE::MULTIPLY:
+    op = "MULTIPLY";
+    if (l_num && r_num)
+      return *l_num * *r_num;
+    break;
+  case TOKEN_TYPE::DIVIDE:
+    op = "DIVIDE";
+    // yes that's how you divide by 0 all problems solved
+    if (l_num && r_num)
+      return *l_num / (*r_num == 0 ? 1 : *r_num);
+    break;
+  case TOKEN_TYPE::GREATER:
+    op = "GREATER";
+    if (l_num && r_num)
+      return *l_num > *r_num;
+    break;
+  case TOKEN_TYPE::GREAT_OR_EQUAL:
+    op = "GREATER OR EQUAL";
+    if (l_num && r_num)
+      return *l_num >= *r_num;
+    break;
+  case TOKEN_TYPE::LESS_OR_EQUAL:
+    op = "LESSER OR EQUAL";
+    if (l_num && r_num)
+      return *l_num <= *r_num;
+    break;
+  case TOKEN_TYPE::LESSER:
+    op = "LESSER";
+    if (l_num && r_num)
+      return *l_num < *r_num;
+    break;
+  case TOKEN_TYPE::EQUAL_EQUAL:
+    op = "EQUAL_EQUAL";
+    if (l_num && r_num)
+      return *l_num == *r_num;
+    if (l_str && r_str)
+      return *l_str == *r_str;
+    if (l_bool && r_bool)
+      return *l_bool == *r_bool;
+    if (std::get_if<std::monostate>(&l_val) &&
+        std::get_if<std::monostate>(&r_val))
+      return true;
+    break;
+  // bleep converts double to long in case you do bitwise ops
+  case TOKEN_TYPE::BIT_AND:
+    op = "BITWISE AND";
+    if (l_num && r_num)
+      return static_cast<double>(static_cast<long long>(*l_num) &
+                                 static_cast<long long>(*r_num));
+    break;
+  case TOKEN_TYPE::BIT_OR:
+    op = "BITWISE OR";
+    if (l_num && r_num)
+      return static_cast<double>(static_cast<long long>(*l_num) |
+                                 static_cast<long long>(*r_num));
+    break;
+  case TOKEN_TYPE::BIT_XOR:
+    op = "BITWISE XOR";
+    if (l_num && r_num)
+      return static_cast<double>(static_cast<long long>(*l_num) ^
+                                 static_cast<long long>(*r_num));
+    break;
+  default:
+    bleep_log::log_error(t.line_number, t.col_number, "Unsupported operator");
+  }
+
+  bleep_log::log_error(t.line_number, t.col_number,
+                       "Unsupported operands for operator type " + op);
+}
+
+TokenValue UnaryExpr::eval() const
+{
+  TokenValue r_val = right->eval();
+
+  const auto *r_num = std::get_if<double>(&r_val);
+  const auto *r_bool = std::get_if<bool>(&r_val);
+
+  std::string op;
+
+  switch (t.type) {
+  case TOKEN_TYPE::PLUS:
+    op = "PLUS";
+    if (r_num)
+      return +(*r_num);
+    break;
+
+  case TOKEN_TYPE::MINUS:
+    op = "MINUS";
+    if (r_num)
+      return -(*r_num);
+    break;
+
+  case TOKEN_TYPE::NOT:
+    op = "NOT";
+    if (r_bool)
+      return !(*r_bool);
+    break;
+
+  case TOKEN_TYPE::INCREMENT:
+    op = "INCREMENT";
+    if (r_num)
+      return *r_num + 1.0;
+    break;
+
+  case TOKEN_TYPE::DECREMENT:
+    op = "DECREMENT";
+    if (r_num)
+      return *r_num - 1.0;
+    break;
+
+  default:
+    bleep_log::log_error(t.line_number, t.col_number,
+                         "Unsupported unary operator");
+    return std::monostate{};
+  }
+
+  bleep_log::log_error(t.line_number, t.col_number,
+                       "Unsupported operand for unary operator " + op);
+  return std::monostate{};
+}

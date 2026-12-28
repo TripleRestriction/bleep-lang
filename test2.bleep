@@ -1,0 +1,2 @@
+print "oi" + "\n"
+print 67 + 69 + "\n"
