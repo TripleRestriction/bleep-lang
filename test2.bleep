@@ -3,3 +3,6 @@ var x = 3
 x = 3 + 3
 print x ** 5 + "\n"
 print "wow\n"
+const pi = 3.14
+print pi + "\n"
+pi = 1.414

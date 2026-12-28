@@ -205,8 +205,8 @@ void Parser::do_scalar_declaration(bool is_immutable)
   advance();
   advance();
   auto expr = do_expression();
-  env.variable_create(std::get<std::string>(sym.value), expr->eval(env),
-                      !is_immutable, sym.line_number, sym.col_number);
+  env.scalar_create(std::get<std::string>(sym.value), expr->eval(env),
+                    !is_immutable, sym.line_number, sym.col_number);
 }
 
 // <identifier> = <expression>
@@ -217,8 +217,8 @@ void Parser::do_assignment()
   advance(); // consume '='
   // peek().print_token();
   auto rhs = do_expression();
-  env.variable_modify(std::get<std::string>(sym.value), rhs->eval(env),
-                      sym.line_number, sym.col_number);
+  env.scalar_modify(std::get<std::string>(sym.value), rhs->eval(env),
+                    sym.line_number, sym.col_number);
 }
 
 void Parser::do_parsing()

@@ -26,13 +26,6 @@ TokenValue TokenValuExpr::eval(Environment &env) const
 
 TokenValue BinaryExpr::eval(Environment &env) const
 {
-
-  // if (t.type == TOKEN_TYPE::EQUAL) { //
-  //   TokenValue r_val = right->eval(env);
-  //   // env.variable_create(left->t.value, TokenValue val, bool is_mutable,
-  //   //                     size_t linenum, size_t colnum)
-  // }
-
   TokenValue l_val = left->eval(env);
 
   // doing it before evaluating right arm for short circuiting
@@ -236,6 +229,6 @@ ScalarExpr::ScalarExpr(Token t) : t(t)
 
 TokenValue ScalarExpr::eval(Environment &env) const
 {
-  return env.variable_lookup(std::get<std::string>(t.value), t.line_number,
-                             t.col_number);
+  return env.scalar_lookup(std::get<std::string>(t.value), t.line_number,
+                           t.col_number);
 }
