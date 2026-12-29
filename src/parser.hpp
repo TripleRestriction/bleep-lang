@@ -2,6 +2,7 @@
 #define PARSER_CLASS_HPP
 #include "environment.hpp"
 #include "expression.hpp"
+#include "statement.hpp"
 #include "token.hpp"
 #include <memory>
 #include <vector>
@@ -19,14 +20,15 @@ class Parser
   bool is_right_associative(const Token &tk);
   bool is_binary(const Token &tk);
   Environment env;
+  std::vector<std::unique_ptr<Stmt>> parse_until(TOKEN_TYPE until);
 
   // statements
-  void do_print();
-  void do_exit();
-  void do_assignment();
-
+  std::unique_ptr<Stmt> do_print();
+  std::unique_ptr<Stmt> do_exit();
+  std::unique_ptr<Stmt> do_assignment();
+  std::unique_ptr<Stmt> do_while();
   // calling it a scalar because 'variable' is misleading when it can be a const
-  void do_scalar_declaration(bool is_immutable);
+  std::unique_ptr<Stmt> do_scalar_declaration(bool is_immutable);
 
 public:
   Parser(std::vector<Token> tokens);

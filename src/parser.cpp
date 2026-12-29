@@ -1,11 +1,10 @@
 #include "parser.hpp"
 #include "expression.hpp"
 #include "logger.hpp"
+#include "statement.hpp"
 #include "token.hpp"
 #include <cstdlib>
-#include <iostream>
 #include <memory>
-#include <variant>
 Parser::Parser(std::vector<Token> tokens) : tokens(tokens)
 {
 }
@@ -171,28 +170,21 @@ std::unique_ptr<Expr> Parser::do_expression(int floor)
 
 // it is always 'print <expression>'
 // my grammar or something
-void Parser::do_print()
+std::unique_ptr<Stmt> Parser::do_print()
 {
-  auto expr = do_expression();
-  std::cout << expr->eval(env);
+  return std::make_unique<PrintStmt>(do_expression());
 }
 
 // 'exit <expression>'
-void Parser::do_exit()
+std::unique_ptr<Stmt> Parser::do_exit()
 {
   const auto &exit = advance();
-  auto expr = do_expression();
-  auto number = (expr->eval(env));
-  if (std::holds_alternative<double>(number)) {
-    std::exit(static_cast<unsigned char>(std::get<double>(number)));
-  } else {
-    bleep_log::log_error(exit.line_number, exit.col_number,
-                         "exit expects a number");
-  }
+  return std::make_unique<ExitStmt>(
+      SourceLoc{exit.line_number, exit.col_number}, do_expression());
 }
 
 // var|const <identifer> = <expression>
-void Parser::do_scalar_declaration(bool is_immutable)
+std::unique_ptr<Stmt> Parser::do_scalar_declaration(bool is_immutable)
 {
   const auto &sym = peek();
   if (sym.type != TOKEN_TYPE::IDENTIFIER) {
@@ -204,60 +196,95 @@ void Parser::do_scalar_declaration(bool is_immutable)
   }
   advance();
   advance();
-  auto expr = do_expression();
-  env.scalar_create(std::get<std::string>(sym.value), expr->eval(env),
-                    !is_immutable, sym.line_number, sym.col_number);
+  return std::make_unique<ScalarDeclrStmt>(
+      SourceLoc{sym.line_number, sym.col_number}, do_expression(), is_immutable,
+      std::get<std::string>(sym.value));
 }
 
 // <identifier> = <expression>
-void Parser::do_assignment()
+std::unique_ptr<Stmt> Parser::do_assignment()
 {
   const auto &sym = peek();
   advance(); // consume sym
   advance(); // consume '='
-  // peek().print_token();
-  auto rhs = do_expression();
-  env.scalar_modify(std::get<std::string>(sym.value), rhs->eval(env),
-                    sym.line_number, sym.col_number);
+  return std::make_unique<AssignmentStmt>(
+      SourceLoc{sym.line_number, sym.col_number}, do_expression(),
+      std::get<std::string>(sym.value));
 }
 
-void Parser::do_parsing()
+// while <expression> {block}
+std::unique_ptr<Stmt> Parser::do_while()
 {
-  while (peek().type != TOKEN_TYPE::END_OF_FILE) {
+  const auto &sym = advance();
+  auto expr = do_expression();
+  if (peek().type != TOKEN_TYPE::LEFT_BRACE) {
+    bleep_log::log_error(sym.line_number, sym.col_number,
+                         "expected { for the body of while loop");
+  }
+  advance();
+  auto block = parse_until(TOKEN_TYPE::RIGHT_BRACE);
+  auto block_stmt = std::make_unique<BlockStmt>(
+      SourceLoc{sym.line_number, sym.col_number}, std::move(block));
+  return std::make_unique<WhileStmt>(
+      std::move(expr), std::move(block_stmt),
+      SourceLoc{sym.line_number, sym.col_number});
+}
+
+std::vector<std::unique_ptr<Stmt>> Parser::parse_until(TOKEN_TYPE until)
+{
+  std::vector<std::unique_ptr<Stmt>> statements;
+  while (peek().type != until && peek().type != TOKEN_TYPE::END_OF_FILE) {
     switch (peek().type) {
     case TOKEN_TYPE::EXIT:
-      do_exit();
+      statements.push_back(do_exit());
       break;
     case TOKEN_TYPE::PRINT:
       advance();
-      do_print();
+      statements.push_back(do_print());
+      break;
+    case TOKEN_TYPE::WHILE:
+      statements.push_back(do_while());
       break;
     case TOKEN_TYPE::VAR:
       advance();
-      do_scalar_declaration(false);
+      statements.push_back(do_scalar_declaration(false));
       break;
     case TOKEN_TYPE::CONST:
       advance();
-      do_scalar_declaration(true);
+      statements.push_back(do_scalar_declaration(true));
       break;
     case TOKEN_TYPE::IDENTIFIER:
       if (peek(1).type == TOKEN_TYPE::EQUAL) {
-        do_assignment();
-        break;
+        statements.push_back(do_assignment());
       } else {
         bleep_log::log_error(peek().line_number, peek().col_number,
                              "unexpected identifier " +
                                  std::string(peek().view));
       }
+      break;
     default:
       bleep_log::log_error(peek().line_number, peek().col_number,
                            "invalid token " + std::string(peek().view));
       break;
     }
   }
+  if (advance().type != until) {
+    bleep_log::log_error(peek().line_number, peek().col_number,
+                         "did not find expected token ");
+  }
+  return statements;
 }
 
-inline const Token &Parser::peek(size_t offset) const
+void Parser::do_parsing()
+{
+  std::vector<std::unique_ptr<Stmt>> statements = parse_until(
+      TOKEN_TYPE::END_OF_FILE);
+  for (auto &s : statements) {
+    s->execute(env);
+  }
+}
+
+const Token &Parser::peek(size_t offset) const
 {
   return (crnt_token + offset < tokens.size()) ? tokens[crnt_token + offset]
                                                : tokens.back();

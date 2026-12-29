@@ -1,0 +1,76 @@
+#include "statement.hpp"
+#include "environment.hpp"
+#include "logger.hpp"
+#include <iostream>
+#include <utility>
+PrintStmt::PrintStmt(std::unique_ptr<Expr> expr) : expr(std::move(expr))
+{
+}
+
+void PrintStmt::execute(Environment &env)
+{
+  std::cout << expr->eval(env);
+}
+
+WhileStmt::WhileStmt(std::unique_ptr<Expr> expr,
+                     std::unique_ptr<BlockStmt> block, SourceLoc loc)
+    : expr(std::move(expr)), block(std::move(block)), loc(loc)
+{
+}
+
+void WhileStmt::execute(Environment &env)
+{
+  while (std::get<bool>(expr->eval(env))) {
+    block->execute(env);
+  }
+}
+
+ScalarDeclrStmt::ScalarDeclrStmt(SourceLoc loc, std::unique_ptr<Expr> expr,
+                                 bool is_immutable, std::string id)
+    : expr(std::move(expr)), is_immutable(is_immutable), id(id), loc(loc)
+{
+}
+
+void ScalarDeclrStmt::execute(Environment &env)
+{
+  env.scalar_create(id, expr->eval(env), !is_immutable, loc.line, loc.col);
+}
+
+ExitStmt::ExitStmt(SourceLoc loc, std::unique_ptr<Expr> expr)
+    : expr(std::move(expr)), loc(loc)
+{
+}
+
+void ExitStmt::execute(Environment &env)
+{
+  auto number = (expr->eval(env));
+  if (std::holds_alternative<double>(number)) {
+    std::exit(static_cast<unsigned char>(std::get<double>(number)));
+  } else {
+    bleep_log::log_error(loc.line, loc.col, "exit expects a number");
+  }
+}
+
+AssignmentStmt::AssignmentStmt(SourceLoc loc, std::unique_ptr<Expr> expr,
+                               std::string id)
+    : expr(std::move(expr)), id(id), loc(loc)
+{
+}
+
+void AssignmentStmt::execute(Environment &env)
+{
+  env.scalar_modify(id, expr->eval(env), loc.line, loc.col);
+}
+
+BlockStmt::BlockStmt(SourceLoc loc,
+                     std::vector<std::unique_ptr<Stmt>> statements)
+    : statements(std::move(statements)), loc(loc)
+{
+}
+
+void BlockStmt::execute(Environment &env)
+{
+  for (auto &s : statements) {
+    s->execute(env);
+  }
+}

@@ -1,8 +1,9 @@
 print "welcome to bleep!\n"
-var x = 3
-x = 3 + 3
-print x ** 5 + "\n"
-print "wow\n"
+var x = 0
 const pi = 3.14
-print pi + "\n"
-pi = 1.414
+while x < 10
+{
+x = (x + 1) / pi * 3
+print x + "\n"
+}
+exit 0

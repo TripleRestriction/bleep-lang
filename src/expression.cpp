@@ -8,7 +8,7 @@
 #include <variant>
 BinaryExpr::BinaryExpr(std::unique_ptr<Expr> l, Token t,
                        std::unique_ptr<Expr> r)
-    : left(std::move(l)), right(std::move(r)), t(t)
+    : t(std::move(t)), left(std::move(l)), right(std::move(r))
 {
 }
 UnaryExpr::UnaryExpr(Token t, std::unique_ptr<Expr> r)
@@ -19,7 +19,7 @@ TokenValuExpr::TokenValuExpr(TokenValue value) : value(value)
 {
 }
 
-TokenValue TokenValuExpr::eval(Environment &env) const
+TokenValue TokenValuExpr::eval(Environment &) const
 {
   return value;
 }

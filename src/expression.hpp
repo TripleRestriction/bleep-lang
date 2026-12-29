@@ -20,20 +20,20 @@ struct UnaryExpr : Expr {
   Token t;
   std::unique_ptr<Expr> right;
   UnaryExpr(Token t, std::unique_ptr<Expr> r);
-  TokenValue eval(Environment &env) const;
+  TokenValue eval(Environment &env) const override;
 };
 
 // a single value
 struct TokenValuExpr : Expr {
   TokenValue value;
   TokenValuExpr(TokenValue value);
-  TokenValue eval(Environment &env) const;
+  TokenValue eval(Environment &env) const override;
 };
 
 struct ScalarExpr : Expr {
   Token t;
   ScalarExpr(Token t);
   // retrives value from the symbol table
-  TokenValue eval(Environment &env) const;
+  TokenValue eval(Environment &env) const override;
 };
 #endif

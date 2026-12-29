@@ -106,7 +106,7 @@ std::vector<Token> Lexer::do_lexing()
 
     case '}':
       tokens.push_back({TOKEN_TYPE::RIGHT_BRACE, std::monostate{}, crnt_line,
-                        crnt_col, "]"});
+                        crnt_col, "}"});
       crnt_col++;
       break;
 
