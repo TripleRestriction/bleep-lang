@@ -115,7 +115,8 @@ std::unique_ptr<Expr> Parser::do_expr_prefix(const Token &tk)
     return std::make_unique<ScalarExpr>(std::move(tk));
   } else {
     bleep_log::log_error(tk.line_number, tk.col_number,
-                         "Invalid first token for expression");
+                         "Invalid first token for expression " +
+                             std::string(tk.view));
   }
 }
 
@@ -125,6 +126,14 @@ std::unique_ptr<Expr> Parser::do_expr_infix(std::unique_ptr<Expr> left,
   if (is_binary(op)) {
     auto right = do_expression(next_floor);
     return std::make_unique<BinaryExpr>(std::move(left), op, std::move(right));
+  }
+  if (op.type == TOKEN_TYPE::LEFT_BRAKET) {
+    auto expr = do_expression();
+    if (advance().type != TOKEN_TYPE::RIGHT_BRAKET) // eat ]
+    {
+      bleep_log::log_error(op.line_number, op.col_number, "Expected ]");
+    }
+    return std::make_unique<IndexOf>(std::move(left), std::move(expr));
   }
   if (op.type == TOKEN_TYPE::LEFT_PAREN) {
     bleep_log::log_error(op.line_number, op.col_number,
@@ -202,11 +211,29 @@ std::unique_ptr<Stmt> Parser::do_scalar_declaration(bool is_immutable)
       std::get<std::string>(sym.value));
 }
 
-// <identifier> = <expression>
+// c1: <identifier> = <expression>
+// c2: id[expr] = expr
 std::unique_ptr<Stmt> Parser::do_assignment()
 {
   const auto &sym = peek();
   advance(); // consume sym
+  // doing c2
+  if (peek().type == TOKEN_TYPE::LEFT_BRAKET) {
+    advance(); // consume [
+    auto idx = do_expression();
+    if (advance().type != TOKEN_TYPE::RIGHT_BRAKET) // consume ]
+    {
+      bleep_log::log_error(sym.line_number, sym.col_number, "expected ]");
+    }
+    if (advance().type != TOKEN_TYPE::EQUAL) {
+      bleep_log::log_error(sym.line_number, sym.col_number, "expected =");
+    }
+
+    return std::make_unique<AssignmentStmt>(
+        SourceLoc{sym.line_number, sym.col_number}, do_expression(),
+        std::get<std::string>(sym.value), std::move(idx));
+  }
+  // doing c1
   advance(); // consume '='
   return std::make_unique<AssignmentStmt>(
       SourceLoc{sym.line_number, sym.col_number}, do_expression(),
@@ -294,7 +321,8 @@ std::vector<std::unique_ptr<Stmt>> Parser::parse_until(TOKEN_TYPE until)
       statements.push_back(do_scalar_declaration(true));
       break;
     case TOKEN_TYPE::IDENTIFIER:
-      if (peek(1).type == TOKEN_TYPE::EQUAL) {
+      if (peek(1).type == TOKEN_TYPE::EQUAL ||
+          peek(1).type == TOKEN_TYPE::LEFT_BRAKET) {
         statements.push_back(do_assignment());
       } else {
         bleep_log::log_error(peek().line_number, peek().col_number,

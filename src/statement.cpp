@@ -62,13 +62,24 @@ void ExitStmt::execute(Environment &env)
 }
 
 AssignmentStmt::AssignmentStmt(SourceLoc loc, std::unique_ptr<Expr> expr,
-                               std::string id)
-    : expr(std::move(expr)), id(id), loc(loc)
+                               std::string id, std::unique_ptr<Expr> idx)
+    : expr(std::move(expr)), id(id), loc(loc), idx(std::move(idx))
 {
 }
 
 void AssignmentStmt::execute(Environment &env)
 {
+  // case for strings / arrays
+  if (idx != nullptr) {
+    TokenValue idx_val = idx->eval(env);
+    const auto *i_dbl = std::get_if<double>(&idx_val);
+    if (!i_dbl) {
+      bleep_log::log_error(loc.line, loc.col, "expected number inside []");
+    }
+    size_t idx_i = static_cast<size_t>(std::abs(*i_dbl));
+    env.scalar_modify(id, expr->eval(env), loc.line, loc.col, idx_i);
+    return;
+  }
   env.scalar_modify(id, expr->eval(env), loc.line, loc.col);
 }
 
@@ -80,9 +91,11 @@ BlockStmt::BlockStmt(SourceLoc loc,
 
 void BlockStmt::execute(Environment &env)
 {
+  env.create_frame();
   for (auto &s : statements) {
     s->execute(env);
   }
+  env.delete_crnt_frame(loc.line, loc.col);
 }
 
 IfStmt::IfStmt(std::unique_ptr<Expr> expr,

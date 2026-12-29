@@ -36,4 +36,12 @@ struct ScalarExpr : Expr {
   // retrives value from the symbol table
   TokenValue eval(Environment &env) const override;
 };
+
+// array[x]
+struct IndexOf : Expr {
+  std::unique_ptr<Expr> target;
+  std::unique_ptr<Expr> index;
+  IndexOf(std::unique_ptr<Expr> target, std::unique_ptr<Expr> index);
+  TokenValue eval(Environment &env) const override;
+};
 #endif

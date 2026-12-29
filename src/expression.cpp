@@ -232,3 +232,34 @@ TokenValue ScalarExpr::eval(Environment &env) const
   return env.scalar_lookup(std::get<std::string>(t.value), t.line_number,
                            t.col_number);
 }
+
+IndexOf::IndexOf(std::unique_ptr<Expr> target, std::unique_ptr<Expr> index)
+    : target(std::move(target)), index(std::move(index))
+{
+}
+
+TokenValue IndexOf::eval(Environment &env) const
+{
+  TokenValue idx = index->eval(env);
+  const auto *i_dbl = std::get_if<double>(&idx);
+  if (!i_dbl) {
+    bleep_log::log_error(0, 0,
+                         "expected number inside []\nFIXME: THIS ERROR DOES "
+                         "NOT HAVE LINE NUMBERS!");
+  }
+
+  // check if str
+  TokenValue t = target->eval(env);
+  const auto *t_str = std::get_if<std::string>(&t);
+  if (t_str) {
+    // this is a joke
+    size_t idx_i = static_cast<size_t>(std::abs(*i_dbl));
+    if (idx_i < t_str->size()) {
+      return std::string(1, (*t_str)[idx_i]);
+    } else {
+      bleep_log::log_error(0, 0,
+                           "string index out of bounds\nFIXME: THIS ERROR DOES "
+                           "NOT HAVE LINE NUMBERS!");
+    }
+  }
+}

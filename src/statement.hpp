@@ -2,6 +2,7 @@
 #define STATMENT_CLASS_HPP
 #include "environment.hpp"
 #include "expression.hpp"
+#include <cstddef>
 #include <memory>
 
 struct SourceLoc {
@@ -75,7 +76,10 @@ struct AssignmentStmt : Stmt {
   std::unique_ptr<Expr> expr;
   std::string id;
   SourceLoc loc;
-  AssignmentStmt(SourceLoc loc, std::unique_ptr<Expr> expr, std::string id);
+  // std::optional<size_t> idx;
+  std::unique_ptr<Expr> idx;
+  AssignmentStmt(SourceLoc loc, std::unique_ptr<Expr> expr, std::string id,
+                 std::unique_ptr<Expr> idx = nullptr);
   void execute(Environment &env) override;
 };
 #endif

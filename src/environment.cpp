@@ -10,18 +10,13 @@ Environment::Environment()
 const TokenValue &Environment::scalar_lookup(const std::string &scalar_name,
                                              size_t ln, size_t cln) const
 {
-  // check current frame and then check main frame
-  if (auto iter = symbol_table_scalars.back().find(scalar_name);
-      iter != symbol_table_scalars.back().end()) {
-    return iter->second.value;
-  }
-  if (symbol_table_scalars.size() > 1) {
-    if (auto iter = symbol_table_scalars.front().find(scalar_name);
-        iter != symbol_table_scalars.front().end()) {
+  for (auto it = symbol_table_scalars.rbegin();
+       it != symbol_table_scalars.rend(); ++it) {
+    if (auto iter = it->find(scalar_name); iter != it->end()) {
       return iter->second.value;
     }
   }
-  bleep_log::log_error(ln, cln, "no such scalar is defined");
+  bleep_log::log_error(ln, cln, "no such scalar is defined: " + scalar_name);
 }
 
 void Environment::scalar_create(const std::string &scalar_name, TokenValue val,
@@ -39,49 +34,35 @@ void Environment::scalar_create(const std::string &scalar_name, TokenValue val,
 
 void Environment::scalar_modify(const std::string &scalar_name,
                                 TokenValue new_value, size_t linenum,
-                                size_t colnum)
+                                size_t colnum, std::optional<size_t> idx)
 {
-  if (auto iter = symbol_table_scalars.back().find(scalar_name);
-      iter != symbol_table_scalars.back().end()) {
-    if (iter->second.is_mutable) {
-      // using std::variant::index...no need for complex type checking
-      if (iter->second.value.index() == new_value.index()) {
-        iter->second.value = std::move(new_value);
-
-        return;
-      } else {
-        bleep_log::log_error(linenum, colnum,
-                             "attempt assign value of wrong type to: " +
-                                 scalar_name);
-      }
-    } else {
-      bleep_log::log_error(linenum, colnum,
-                           "attempt to modify an immutable scalar: " +
-                               scalar_name);
-    }
-  }
-  if (symbol_table_scalars.size() > 1) {
-    if (auto iter = symbol_table_scalars.front().find(scalar_name);
-        iter != symbol_table_scalars.front().end()) {
-      if (iter->second.is_mutable) {
-        // using std::variant::index...no need for complex type checking
-        if (iter->second.value.index() == new_value.index()) {
-          iter->second.value = std::move(new_value);
-
-          return;
-        } else {
-          bleep_log::log_error(linenum, colnum,
-                               "attempt assign value of wrong type to: " +
-                                   scalar_name);
-        }
-      } else {
+  for (auto it = symbol_table_scalars.rbegin();
+       it != symbol_table_scalars.rend(); ++it) {
+    if (auto iter = it->find(scalar_name); iter != it->end()) {
+      if (!iter->second.is_mutable) {
         bleep_log::log_error(linenum, colnum,
                              "attempt to modify an immutable scalar: " +
                                  scalar_name);
       }
+      if (idx) {
+        // arrays also go here
+        // TODO: add error checking
+        std::string &str = std::get<std::string>(iter->second.value);
+        str.at(idx.value()) = std::get<std::string>(new_value).at(0);
+        return;
+      }
+      // using std::ranges::index...no need for complex type checking
+      if (iter->second.value.index() != new_value.index()) {
+        bleep_log::log_error(linenum, colnum,
+                             "attempt assign value of wrong type to: " +
+                                 scalar_name);
+      }
+      iter->second.value = std::move(new_value);
+      return;
     }
   }
-  bleep_log::log_error(linenum, colnum, "no such scalar is defined");
+  bleep_log::log_error(linenum, colnum,
+                       "no such scalar is defined: " + scalar_name);
 }
 
 void Environment::create_frame()
