@@ -30,6 +30,17 @@ struct BlockStmt : Stmt {
   void execute(Environment &env) override;
 };
 
+// if <expression> {then block} else {else block}
+struct IfStmt : Stmt {
+  std::unique_ptr<Expr> expr;
+  std::unique_ptr<BlockStmt> then_block;
+  std::unique_ptr<BlockStmt> else_block;
+  SourceLoc loc;
+  IfStmt(std::unique_ptr<Expr> expr, std::unique_ptr<BlockStmt> then_block,
+         std::unique_ptr<BlockStmt> else_block, SourceLoc loc);
+  void execute(Environment &env) override;
+};
+
 // while <expression> \n { block }
 struct WhileStmt : Stmt {
   std::unique_ptr<Expr> expr;

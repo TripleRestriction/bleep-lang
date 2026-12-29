@@ -25,6 +25,7 @@ class Parser
   // statements
   std::unique_ptr<Stmt> do_print();
   std::unique_ptr<Stmt> do_exit();
+  std::unique_ptr<Stmt> do_if();
   std::unique_ptr<Stmt> do_assignment();
   std::unique_ptr<Stmt> do_while();
   // calling it a scalar because 'variable' is misleading when it can be a const

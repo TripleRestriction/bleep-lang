@@ -1,8 +1,10 @@
 #include "statement.hpp"
 #include "environment.hpp"
 #include "logger.hpp"
+#include "token.hpp"
 #include <iostream>
 #include <utility>
+#include <variant>
 PrintStmt::PrintStmt(std::unique_ptr<Expr> expr) : expr(std::move(expr))
 {
 }
@@ -20,7 +22,15 @@ WhileStmt::WhileStmt(std::unique_ptr<Expr> expr,
 
 void WhileStmt::execute(Environment &env)
 {
-  while (std::get<bool>(expr->eval(env))) {
+  while (true) {
+    TokenValue condition = expr->eval(env);
+    const auto *cond_bool = std::get_if<bool>(&condition);
+    if (!cond_bool) {
+      bleep_log::log_error(loc.line, loc.col, "while expects a bool");
+    }
+    if (!*cond_bool) {
+      break;
+    }
     block->execute(env);
   }
 }
@@ -72,5 +82,30 @@ void BlockStmt::execute(Environment &env)
 {
   for (auto &s : statements) {
     s->execute(env);
+  }
+}
+
+IfStmt::IfStmt(std::unique_ptr<Expr> expr,
+               std::unique_ptr<BlockStmt> then_block,
+               std::unique_ptr<BlockStmt> else_block, SourceLoc loc)
+    : expr(std::move(expr)), then_block(std::move(then_block)),
+      else_block(std::move(else_block)), loc(loc)
+{
+}
+
+void IfStmt::execute(Environment &env)
+{
+  TokenValue condition = expr->eval(env);
+  const auto *cond_bool = std::get_if<bool>(&condition);
+  if (cond_bool) {
+    if (*cond_bool) {
+      then_block->execute(env);
+    } else if (else_block != nullptr) {
+      else_block->execute(env);
+    }
+  } else {
+    bleep_log::log_error(
+        loc.line, loc.col,
+        "If statement expected bool, got something that is not a bool");
   }
 }

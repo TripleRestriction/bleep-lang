@@ -170,6 +170,7 @@ std::unique_ptr<Expr> Parser::do_expression(int floor)
 
 // it is always 'print <expression>'
 // my grammar or something
+// TODO: send line and column struct for error messages
 std::unique_ptr<Stmt> Parser::do_print()
 {
   return std::make_unique<PrintStmt>(do_expression());
@@ -230,6 +231,42 @@ std::unique_ptr<Stmt> Parser::do_while()
       SourceLoc{sym.line_number, sym.col_number});
 }
 
+// 'if <expression> {then block} else{else block}'
+std::unique_ptr<Stmt> Parser::do_if()
+{
+  const auto &iftoken = advance();
+  auto expr = do_expression();
+  if (peek().type != TOKEN_TYPE::LEFT_BRACE) {
+    bleep_log::log_error(iftoken.line_number, iftoken.col_number,
+                         "expected { for the body of if statement");
+  }
+  advance();
+  auto then_block = parse_until(TOKEN_TYPE::RIGHT_BRACE);
+  auto then_block_stmt = std::make_unique<BlockStmt>(
+      SourceLoc{iftoken.line_number, iftoken.col_number},
+      std::move(then_block));
+
+  if (peek().type == TOKEN_TYPE::ELSE) {
+
+    const auto &elsetoken = advance();
+    if (peek().type != TOKEN_TYPE::LEFT_BRACE) {
+      bleep_log::log_error(iftoken.line_number, iftoken.col_number,
+                           "expected { for the body of else statement");
+    }
+    advance();
+    auto else_block = parse_until(TOKEN_TYPE::RIGHT_BRACE);
+    auto else_block_stmt = std::make_unique<BlockStmt>(
+        SourceLoc{elsetoken.line_number, elsetoken.col_number},
+        std::move(else_block));
+    return std::make_unique<IfStmt>(
+        std::move(expr), std::move(then_block_stmt), std::move(else_block_stmt),
+        SourceLoc{iftoken.line_number, iftoken.col_number});
+  }
+  return std::make_unique<IfStmt>(
+      std::move(expr), std::move(then_block_stmt), nullptr,
+      SourceLoc{iftoken.line_number, iftoken.col_number});
+}
+
 std::vector<std::unique_ptr<Stmt>> Parser::parse_until(TOKEN_TYPE until)
 {
   std::vector<std::unique_ptr<Stmt>> statements;
@@ -244,6 +281,9 @@ std::vector<std::unique_ptr<Stmt>> Parser::parse_until(TOKEN_TYPE until)
       break;
     case TOKEN_TYPE::WHILE:
       statements.push_back(do_while());
+      break;
+    case TOKEN_TYPE::IF:
+      statements.push_back(do_if());
       break;
     case TOKEN_TYPE::VAR:
       advance();
