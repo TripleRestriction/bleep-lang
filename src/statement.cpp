@@ -35,13 +35,13 @@ void WhileStmt::execute(Environment &env)
   }
 }
 
-ScalarDeclrStmt::ScalarDeclrStmt(SourceLoc loc, std::unique_ptr<Expr> expr,
-                                 bool is_immutable, std::string id)
+BindingDeclrStmt::BindingDeclrStmt(SourceLoc loc, std::unique_ptr<Expr> expr,
+                                   bool is_immutable, std::string id)
     : expr(std::move(expr)), is_immutable(is_immutable), id(id), loc(loc)
 {
 }
 
-void ScalarDeclrStmt::execute(Environment &env)
+void BindingDeclrStmt::execute(Environment &env)
 {
   env.scalar_create(id, expr->eval(env), !is_immutable, loc.line, loc.col);
 }

@@ -2,13 +2,8 @@
 #define STATMENT_CLASS_HPP
 #include "environment.hpp"
 #include "expression.hpp"
-#include <cstddef>
+#include "sourceloc.hpp"
 #include <memory>
-
-struct SourceLoc {
-  size_t line = 0;
-  size_t col = 0;
-};
 
 struct Stmt {
   // SourceLoc loc;
@@ -52,14 +47,15 @@ struct WhileStmt : Stmt {
   void execute(Environment &env) override;
 };
 
-// var|const <identifier> = <expression>
-struct ScalarDeclrStmt : Stmt {
+// c1: var|const <identifier> = <expression>
+// c2: var|const num|str array <id> = [expr1, expr2, expr3]
+struct BindingDeclrStmt : Stmt {
   std::unique_ptr<Expr> expr;
   bool is_immutable;
   std::string id;
   SourceLoc loc;
-  ScalarDeclrStmt(SourceLoc loc, std::unique_ptr<Expr> expr, bool is_immutable,
-                  std::string id);
+  BindingDeclrStmt(SourceLoc loc, std::unique_ptr<Expr> expr, bool is_immutable,
+                   std::string id);
   void execute(Environment &env) override;
 };
 

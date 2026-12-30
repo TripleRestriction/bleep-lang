@@ -45,11 +45,20 @@ void Environment::scalar_modify(const std::string &scalar_name,
                                  scalar_name);
       }
       if (idx) {
-        // arrays also go here
-        // TODO: add error checking
-        std::string &str = std::get<std::string>(iter->second.value);
-        str.at(idx.value()) = std::get<std::string>(new_value).at(0);
-        return;
+        if (auto *str = std::get_if<std::string>(&iter->second.value)) {
+          const auto *rhs = std::get_if<std::string>(&new_value);
+          if (!rhs || rhs->size() != 1) {
+            bleep_log::log_error(linenum, colnum,
+                                 "expected a single character");
+          }
+          if (*idx >= str->size()) {
+            bleep_log::log_error(linenum, colnum, "index out of bounds");
+          }
+          (*str)[*idx] = (*rhs)[0];
+          return;
+        }
+        bleep_log::log_error(linenum, colnum,
+                             "cannot index assign to: " + scalar_name);
       }
       // using std::ranges::index...no need for complex type checking
       if (iter->second.value.index() != new_value.index()) {

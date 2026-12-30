@@ -5,10 +5,12 @@
 #include <string>
 #include <string_view>
 #include <variant>
+#include <vector>
 
 // using = typedef
-// holds one of these 3 values
-using TokenValue = std::variant<std::monostate, double, std::string, bool>;
+// holds one of these 5 values
+using TokenValue = std::variant<std::monostate, double, std::string, bool,
+                                std::vector<double>, std::vector<std::string>>;
 
 // overloading the << operator
 // modify this function whenever there is a change in TokenValue's types

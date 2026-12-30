@@ -1,6 +1,7 @@
 #include "expression.hpp"
 #include "environment.hpp"
 #include "logger.hpp"
+#include "sourceloc.hpp"
 #include "token.hpp"
 #include <cmath>
 #include <format>
@@ -262,4 +263,60 @@ TokenValue IndexOf::eval(Environment &env) const
                            "NOT HAVE LINE NUMBERS!");
     }
   }
+}
+
+ArrayLiteral::ArrayLiteral(std::vector<std::unique_ptr<Expr>> values,
+                           SourceLoc loc, TOKEN_TYPE t)
+    : values(std::move(values)), loc(loc), arr_type(t)
+{
+}
+
+TokenValue ArrayLiteral::eval(Environment &env) const
+{
+  if (values.empty()) {
+    if (arr_type == TOKEN_TYPE::NUM)
+      return std::vector<double>{};
+    if (arr_type == TOKEN_TYPE::STR)
+      return std::vector<std::string>{};
+    bleep_log::log_error(loc.line, loc.col,
+                         "interesting error, should not have happened");
+  }
+
+  auto first = values[0]->eval(env);
+
+  if (std::holds_alternative<double>(first)) {
+    if (arr_type == TOKEN_TYPE::STR) {
+      bleep_log::log_error(loc.line, loc.col, "expected string array");
+    }
+    std::vector<double> num_arr;
+    num_arr.push_back(std::get<double>(first));
+    for (size_t i{1}; i < values.size(); i++) {
+      auto n = values[i]->eval(env);
+      if (!std::holds_alternative<double>(n)) {
+        bleep_log::log_error(loc.line, loc.col,
+                             "mixed types not allowed in arrays");
+      }
+      num_arr.push_back(std::get<double>(n));
+    }
+    return num_arr;
+  }
+
+  if (std::holds_alternative<std::string>(first)) {
+    if (arr_type == TOKEN_TYPE::NUM) {
+      bleep_log::log_error(loc.line, loc.col, "expected number array");
+    }
+    std::vector<std::string> str_arr;
+    str_arr.push_back(std::move(std::get<std::string>(first)));
+    for (size_t i{1}; i < values.size(); i++) {
+      auto n = values[i]->eval(env);
+      if (!std::holds_alternative<std::string>(n)) {
+        bleep_log::log_error(loc.line, loc.col,
+                             "mixed types not allowed in arrays");
+      }
+      str_arr.push_back(std::move(std::get<std::string>(n)));
+    }
+    return str_arr;
+  }
+
+  bleep_log::log_error(loc.line, loc.col, "unsupported type to form an array");
 }

@@ -28,8 +28,7 @@ class Parser
   std::unique_ptr<Stmt> do_if();
   std::unique_ptr<Stmt> do_assignment();
   std::unique_ptr<Stmt> do_while();
-  // calling it a scalar because 'variable' is misleading when it can be a const
-  std::unique_ptr<Stmt> do_scalar_declaration(bool is_immutable);
+  std::unique_ptr<Stmt> do_binding(bool is_immutable);
 
 public:
   Parser(std::vector<Token> tokens);

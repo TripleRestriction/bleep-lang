@@ -5,6 +5,7 @@
 #include "token.hpp"
 #include <cstdlib>
 #include <memory>
+#include <utility>
 Parser::Parser(std::vector<Token> tokens) : tokens(tokens)
 {
 }
@@ -98,6 +99,37 @@ std::unique_ptr<Expr> Parser::do_expr_prefix(const Token &tk)
     // need to do tk.type ==  TOKEN_TYPE::TRUE because the lexer does not store
     // boolean values of true and false :P
     return std::make_unique<TokenValuExpr>(tk.type == TOKEN_TYPE::TRUE);
+  } else if (tk.type == TOKEN_TYPE::LEFT_BRAKET) {
+    // for arrays
+    std::vector<std::unique_ptr<Expr>> expressions;
+    auto type = peek().type;
+    auto crnttype = type;
+    while (peek(1).type == TOKEN_TYPE::COMMA) {
+      auto expr = do_expression();
+      advance();
+      crnttype = peek().type;
+      if (crnttype != type) {
+        bleep_log::log_error(tk.line_number, tk.col_number,
+                             "mixed type arrays not supported");
+      }
+      expressions.push_back(std::move(expr));
+    }
+
+    // push the remaining expression
+    crnttype = peek().type;
+    auto expr = do_expression();
+    if (peek().type != TOKEN_TYPE::RIGHT_BRAKET) {
+      bleep_log::log_error(tk.line_number, tk.col_number, "expected ]");
+    }
+    advance();
+    if (crnttype != type) {
+      bleep_log::log_error(tk.line_number, tk.col_number,
+                           "mixed type arrays not supported");
+    }
+    expressions.push_back(std::move(expr));
+    return std::make_unique<ArrayLiteral>(
+        std::move(expressions), SourceLoc{tk.line_number, tk.col_number}, type);
+
   } else if (tk.type == TOKEN_TYPE::MINUS || tk.type == TOKEN_TYPE::NOT ||
              tk.type == TOKEN_TYPE::INCREMENT ||
              tk.type == TOKEN_TYPE::DECREMENT || tk.type == TOKEN_TYPE::PLUS) {
@@ -193,20 +225,27 @@ std::unique_ptr<Stmt> Parser::do_exit()
       SourceLoc{exit.line_number, exit.col_number}, do_expression());
 }
 
-// var|const <identifer> = <expression>
-std::unique_ptr<Stmt> Parser::do_scalar_declaration(bool is_immutable)
+// c1: var|const <identifier> = <expression>
+// c2: var|const num|str array <id> = [expr1, expr2, expr3]
+std::unique_ptr<Stmt> Parser::do_binding(bool is_immutable)
 {
+  // c1 for arrays
+  if (peek().type == TOKEN_TYPE::NUM || peek().type == TOKEN_TYPE::STR) {
+    auto &type = advance();
+  }
+  // c2 for scalars
   const auto &sym = peek();
   if (sym.type != TOKEN_TYPE::IDENTIFIER) {
     bleep_log::log_error(sym.line_number, sym.col_number,
                          "Expected identifier");
   }
+  peek(1).print_token();
   if (peek(1).type != TOKEN_TYPE::EQUAL) {
     bleep_log::log_error(sym.line_number, sym.col_number, "Expected '='");
   }
   advance();
   advance();
-  return std::make_unique<ScalarDeclrStmt>(
+  return std::make_unique<BindingDeclrStmt>(
       SourceLoc{sym.line_number, sym.col_number}, do_expression(), is_immutable,
       std::get<std::string>(sym.value));
 }
@@ -314,11 +353,11 @@ std::vector<std::unique_ptr<Stmt>> Parser::parse_until(TOKEN_TYPE until)
       break;
     case TOKEN_TYPE::VAR:
       advance();
-      statements.push_back(do_scalar_declaration(false));
+      statements.push_back(do_binding(false));
       break;
     case TOKEN_TYPE::CONST:
       advance();
-      statements.push_back(do_scalar_declaration(true));
+      statements.push_back(do_binding(true));
       break;
     case TOKEN_TYPE::IDENTIFIER:
       if (peek(1).type == TOKEN_TYPE::EQUAL ||

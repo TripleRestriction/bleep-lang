@@ -12,6 +12,10 @@ std::ostream &operator<<(std::ostream &os, const TokenValue &value)
     os << std::get<std::string>(value);
   } else if (std::holds_alternative<bool>(value)) {
     os << (std::get<bool>(value) ? "true" : "false");
+  } else if (std::holds_alternative<std::vector<double>>(value)) {
+    os << "<num[] at " << (&std::get<std::vector<double>>(value)) << ">";
+  } else if (std::holds_alternative<std::vector<std::string>>(value)) {
+    os << "<str[] at " << (&std::get<std::vector<std::string>>(value)) << ">";
   }
 
   return os;

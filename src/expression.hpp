@@ -1,6 +1,7 @@
 #ifndef EXPRESSION_CLASS_HPP
 #define EXPRESSION_CLASS_HPP
 #include "environment.hpp"
+#include "sourceloc.hpp"
 #include "token.hpp"
 #include <memory>
 struct Expr {
@@ -42,6 +43,16 @@ struct IndexOf : Expr {
   std::unique_ptr<Expr> target;
   std::unique_ptr<Expr> index;
   IndexOf(std::unique_ptr<Expr> target, std::unique_ptr<Expr> index);
+  TokenValue eval(Environment &env) const override;
+};
+
+// [expr1, expr2, expr3, expr4...]
+struct ArrayLiteral : Expr {
+  std::vector<std::unique_ptr<Expr>> values;
+  SourceLoc loc;
+  TOKEN_TYPE arr_type;
+  ArrayLiteral(std::vector<std::unique_ptr<Expr>> values, SourceLoc loc,
+               TOKEN_TYPE t);
   TokenValue eval(Environment &env) const override;
 };
 #endif
