@@ -19,9 +19,8 @@ const std::unordered_map<std::string, TOKEN_TYPE> keywords = {
     {"exit", TOKEN_TYPE::EXIT},   {"if", TOKEN_TYPE::IF},
     {"else", TOKEN_TYPE::ELSE},   {"num", TOKEN_TYPE::NUM},
     {"str", TOKEN_TYPE::STR},     {"bool", TOKEN_TYPE::BOOL},
-    {"const", TOKEN_TYPE::CONST}, {"array", TOKEN_TYPE::ARRAY},
-    {"for", TOKEN_TYPE::FOR},     {"while", TOKEN_TYPE::WHILE},
-    {"var", TOKEN_TYPE::VAR},
+    {"const", TOKEN_TYPE::CONST}, {"for", TOKEN_TYPE::FOR},
+    {"while", TOKEN_TYPE::WHILE}, {"var", TOKEN_TYPE::VAR},
 };
 
 Lexer::Lexer(const char *filename)
@@ -77,6 +76,12 @@ std::vector<Token> Lexer::do_lexing()
     case '^':
       tokens.push_back(
           {TOKEN_TYPE::BIT_XOR, std::monostate{}, crnt_line, crnt_col, "^"});
+      crnt_col++;
+      break;
+
+    case '%':
+      tokens.push_back(
+          {TOKEN_TYPE::MODULO, std::monostate{}, crnt_line, crnt_col, "%"});
       crnt_col++;
       break;
 

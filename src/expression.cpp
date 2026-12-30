@@ -4,9 +4,15 @@
 #include "sourceloc.hpp"
 #include "token.hpp"
 #include <cmath>
-#include <format>
+#include <sstream>
 #include <string>
 #include <variant>
+
+const TokenValue *Expr::eval_ref(Environment &) const
+{
+  return nullptr;
+}
+
 BinaryExpr::BinaryExpr(std::unique_ptr<Expr> l, Token t,
                        std::unique_ptr<Expr> r)
     : t(std::move(t)), left(std::move(l)), right(std::move(r))
@@ -23,6 +29,13 @@ TokenValuExpr::TokenValuExpr(TokenValue value) : value(value)
 TokenValue TokenValuExpr::eval(Environment &) const
 {
   return value;
+}
+
+static std::string to_string(const TokenValue &val)
+{
+  std::ostringstream oss;
+  oss << val;
+  return oss.str();
 }
 
 TokenValue BinaryExpr::eval(Environment &env) const
@@ -62,6 +75,10 @@ TokenValue BinaryExpr::eval(Environment &env) const
   const auto *r_str = std::get_if<std::string>(&r_val);
   const auto *l_bool = std::get_if<bool>(&l_val);
   const auto *r_bool = std::get_if<bool>(&r_val);
+  const auto *l_num_arr = std::get_if<std::vector<double>>(&l_val);
+  const auto *l_str_arr = std::get_if<std::vector<std::string>>(&l_val);
+  const auto *r_num_arr = std::get_if<std::vector<double>>(&r_val);
+  const auto *r_str_arr = std::get_if<std::vector<std::string>>(&r_val);
 
   std::string op;
 
@@ -72,14 +89,20 @@ TokenValue BinaryExpr::eval(Environment &env) const
       return *l_num + *r_num;
     if (l_str && r_str)
       return *l_str + *r_str;
-    if (l_str && r_num)
-      return std::format("{}{}", *l_str, *r_num);
-    if (l_str && r_bool)
-      return std::format("{}{}", *l_str, *r_bool);
-    if (l_num && r_str)
-      return std::format("{}{}", *l_num, *r_str);
-    if (l_bool && r_str)
-      return std::format("{}{}", *l_bool, *r_str);
+    if (l_str)
+      return *l_str + to_string(r_val);
+    if (r_str)
+      return to_string(l_val) + *r_str;
+    if (l_num_arr && r_num_arr) {
+      auto res = *l_num_arr;
+      res.insert(res.end(), r_num_arr->begin(), r_num_arr->end());
+      return res;
+    }
+    if (l_str_arr && r_str_arr) {
+      auto res = *l_str_arr;
+      res.insert(res.end(), r_str_arr->begin(), r_str_arr->end());
+      return res;
+    }
     break;
   case TOKEN_TYPE::MINUS:
     op = "MINUS";
@@ -101,6 +124,11 @@ TokenValue BinaryExpr::eval(Environment &env) const
     // yes that's how you divide by 0 all problems solved
     if (l_num && r_num)
       return *l_num / (*r_num == 0 ? 1 : *r_num);
+    break;
+  case TOKEN_TYPE::MODULO:
+    op = "MODULO";
+    if (l_num && r_num)
+      return std::fmod(*l_num, (*r_num == 0 ? 1 : *r_num));
     break;
   case TOKEN_TYPE::GREATER:
     op = "GREATER";
@@ -166,11 +194,11 @@ TokenValue BinaryExpr::eval(Environment &env) const
                                  static_cast<long long>(*r_num));
     break;
   default:
-    bleep_log::log_error(t.line_number, t.col_number, "Unsupported operator");
+    bleep_log::log_error(t.line_number, t.col_number, "invalid operator");
   }
 
   bleep_log::log_error(t.line_number, t.col_number,
-                       "Unsupported operands for operator type " + op);
+                       "invalid operands for operator type " + op);
 }
 
 TokenValue UnaryExpr::eval(Environment &env) const
@@ -214,13 +242,12 @@ TokenValue UnaryExpr::eval(Environment &env) const
     break;
 
   default:
-    bleep_log::log_error(t.line_number, t.col_number,
-                         "Unsupported unary operator");
+    bleep_log::log_error(t.line_number, t.col_number, "invalid unary operator");
     return std::monostate{};
   }
 
   bleep_log::log_error(t.line_number, t.col_number,
-                       "Unsupported operand for unary operator " + op);
+                       "invalid operand for unary operator " + op);
   return std::monostate{};
 }
 
@@ -234,8 +261,15 @@ TokenValue ScalarExpr::eval(Environment &env) const
                            t.col_number);
 }
 
-IndexOf::IndexOf(std::unique_ptr<Expr> target, std::unique_ptr<Expr> index)
-    : target(std::move(target)), index(std::move(index))
+const TokenValue *ScalarExpr::eval_ref(Environment &env) const
+{
+  return &env.scalar_lookup(std::get<std::string>(t.value), t.line_number,
+                            t.col_number);
+}
+
+IndexOf::IndexOf(std::unique_ptr<Expr> target, std::unique_ptr<Expr> index,
+                 SourceLoc loc)
+    : target(std::move(target)), index(std::move(index)), loc(loc)
 {
 }
 
@@ -244,25 +278,40 @@ TokenValue IndexOf::eval(Environment &env) const
   TokenValue idx = index->eval(env);
   const auto *i_dbl = std::get_if<double>(&idx);
   if (!i_dbl) {
-    bleep_log::log_error(0, 0,
-                         "expected number inside []\nFIXME: THIS ERROR DOES "
-                         "NOT HAVE LINE NUMBERS!");
+    bleep_log::log_error(loc.line, loc.col, "expected number inside []\n");
   }
 
   // check if str
   TokenValue t = target->eval(env);
   const auto *t_str = std::get_if<std::string>(&t);
+  const auto *t_arr_num = std::get_if<std::vector<double>>(&t);
+  const auto *t_arr_str = std::get_if<std::vector<std::string>>(&t);
+  size_t idx_i = static_cast<size_t>(std::abs(*i_dbl));
   if (t_str) {
     // this is a joke
-    size_t idx_i = static_cast<size_t>(std::abs(*i_dbl));
     if (idx_i < t_str->size()) {
       return std::string(1, (*t_str)[idx_i]);
     } else {
-      bleep_log::log_error(0, 0,
-                           "string index out of bounds\nFIXME: THIS ERROR DOES "
-                           "NOT HAVE LINE NUMBERS!");
+      bleep_log::log_error(loc.line, loc.col, "string index out of bounds\n");
     }
   }
+  if (t_arr_num) {
+    if (idx_i < t_arr_num->size()) {
+      return static_cast<double>((*t_arr_num)[idx_i]);
+    } else {
+
+      bleep_log::log_error(loc.line, loc.col, "array index out of bounds\n");
+    }
+  }
+  if (t_arr_str) {
+    if (idx_i < t_arr_str->size()) {
+      return (*t_arr_str)[idx_i];
+    } else {
+
+      bleep_log::log_error(loc.line, loc.col, "array index out of bounds\n");
+    }
+  }
+  bleep_log::log_error(loc.line, loc.col, "invalid type for indexing");
 }
 
 ArrayLiteral::ArrayLiteral(std::vector<std::unique_ptr<Expr>> values,
@@ -278,8 +327,9 @@ TokenValue ArrayLiteral::eval(Environment &env) const
       return std::vector<double>{};
     if (arr_type == TOKEN_TYPE::STR)
       return std::vector<std::string>{};
-    bleep_log::log_error(loc.line, loc.col,
-                         "interesting error, should not have happened");
+    bleep_log::log_error(
+        loc.line, loc.col,
+        "creating empty arrays without binding a variable is invalid");
   }
 
   auto first = values[0]->eval(env);
@@ -318,5 +368,5 @@ TokenValue ArrayLiteral::eval(Environment &env) const
     return str_arr;
   }
 
-  bleep_log::log_error(loc.line, loc.col, "unsupported type to form an array");
+  bleep_log::log_error(loc.line, loc.col, "invalid type to form an array");
 }

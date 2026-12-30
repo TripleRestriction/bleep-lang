@@ -13,8 +13,6 @@ Parser::Parser(std::vector<Token> tokens) : tokens(tokens)
 int Parser::get_precedence(const Token &tk)
 {
   switch (tk.type) {
-  // case TOKEN_TYPE::EQUAL:
-  //   return 10;
   case TOKEN_TYPE::COND_OR:
     return 20;
   case TOKEN_TYPE::COND_AND:
@@ -38,6 +36,7 @@ int Parser::get_precedence(const Token &tk)
     return 90;
   case TOKEN_TYPE::MULTIPLY:
   case TOKEN_TYPE::DIVIDE:
+  case TOKEN_TYPE::MODULO:
     return 100;
   case TOKEN_TYPE::POWER:
     return 120;
@@ -58,13 +57,13 @@ bool Parser::is_binary(const Token &tk)
   case DIVIDE:
   case MULTIPLY:
   case POWER:
+  case MODULO:
   case COND_AND:
   case COND_OR:
   case GREATER:
   case LESSER:
   case GREAT_OR_EQUAL:
   case LESS_OR_EQUAL:
-  // case EQUAL:
   case EQUAL_EQUAL:
   case NOT_EQUAL:
   case BIT_AND:
@@ -100,36 +99,24 @@ std::unique_ptr<Expr> Parser::do_expr_prefix(const Token &tk)
     // boolean values of true and false :P
     return std::make_unique<TokenValuExpr>(tk.type == TOKEN_TYPE::TRUE);
   } else if (tk.type == TOKEN_TYPE::LEFT_BRAKET) {
-    // for arrays
     std::vector<std::unique_ptr<Expr>> expressions;
-    auto type = peek().type;
-    auto crnttype = type;
-    while (peek(1).type == TOKEN_TYPE::COMMA) {
-      auto expr = do_expression();
-      advance();
-      crnttype = peek().type;
-      if (crnttype != type) {
-        bleep_log::log_error(tk.line_number, tk.col_number,
-                             "mixed type arrays not supported");
+
+    if (peek().type != TOKEN_TYPE::RIGHT_BRAKET) {
+      expressions.push_back(do_expression());
+      while (peek().type == TOKEN_TYPE::COMMA) {
+        advance(); // consume ,
+        expressions.push_back(do_expression());
       }
-      expressions.push_back(std::move(expr));
     }
 
-    // push the remaining expression
-    crnttype = peek().type;
-    auto expr = do_expression();
     if (peek().type != TOKEN_TYPE::RIGHT_BRAKET) {
       bleep_log::log_error(tk.line_number, tk.col_number, "expected ]");
     }
-    advance();
-    if (crnttype != type) {
-      bleep_log::log_error(tk.line_number, tk.col_number,
-                           "mixed type arrays not supported");
-    }
-    expressions.push_back(std::move(expr));
-    return std::make_unique<ArrayLiteral>(
-        std::move(expressions), SourceLoc{tk.line_number, tk.col_number}, type);
+    advance(); // consume ]
 
+    return std::make_unique<ArrayLiteral>(
+        std::move(expressions), SourceLoc{tk.line_number, tk.col_number},
+        TOKEN_TYPE::EXIT);
   } else if (tk.type == TOKEN_TYPE::MINUS || tk.type == TOKEN_TYPE::NOT ||
              tk.type == TOKEN_TYPE::INCREMENT ||
              tk.type == TOKEN_TYPE::DECREMENT || tk.type == TOKEN_TYPE::PLUS) {
@@ -165,7 +152,8 @@ std::unique_ptr<Expr> Parser::do_expr_infix(std::unique_ptr<Expr> left,
     {
       bleep_log::log_error(op.line_number, op.col_number, "Expected ]");
     }
-    return std::make_unique<IndexOf>(std::move(left), std::move(expr));
+    return std::make_unique<IndexOf>(std::move(left), std::move(expr),
+                                     SourceLoc{op.line_number, op.col_number});
   }
   if (op.type == TOKEN_TYPE::LEFT_PAREN) {
     bleep_log::log_error(op.line_number, op.col_number,
@@ -211,7 +199,6 @@ std::unique_ptr<Expr> Parser::do_expression(int floor)
 
 // it is always 'print <expression>'
 // my grammar or something
-// TODO: send line and column struct for error messages
 std::unique_ptr<Stmt> Parser::do_print()
 {
   return std::make_unique<PrintStmt>(do_expression());
@@ -226,25 +213,44 @@ std::unique_ptr<Stmt> Parser::do_exit()
 }
 
 // c1: var|const <identifier> = <expression>
-// c2: var|const num|str array <id> = [expr1, expr2, expr3]
+// c2: var|const <id> = [expr1, expr2, expr3]
+// c3: var|const <id> = num|str[]
 std::unique_ptr<Stmt> Parser::do_binding(bool is_immutable)
 {
-  // c1 for arrays
-  if (peek().type == TOKEN_TYPE::NUM || peek().type == TOKEN_TYPE::STR) {
-    auto &type = advance();
-  }
-  // c2 for scalars
   const auto &sym = peek();
   if (sym.type != TOKEN_TYPE::IDENTIFIER) {
     bleep_log::log_error(sym.line_number, sym.col_number,
                          "Expected identifier");
   }
-  peek(1).print_token();
-  if (peek(1).type != TOKEN_TYPE::EQUAL) {
-    bleep_log::log_error(sym.line_number, sym.col_number, "Expected '='");
+  advance();
+
+  if (peek().type != TOKEN_TYPE::EQUAL) {
+    bleep_log::log_error(peek().line_number, peek().col_number, "Expected '='");
   }
   advance();
-  advance();
+
+  // num[] or str[]
+  if (peek().type == TOKEN_TYPE::NUM || peek().type == TOKEN_TYPE::STR) {
+    const auto &type = advance();
+    if (peek().type != TOKEN_TYPE::LEFT_BRAKET) {
+      bleep_log::log_error(peek().line_number, peek().col_number,
+                           "Expected '['");
+    }
+    advance();
+    if (peek().type != TOKEN_TYPE::RIGHT_BRAKET) {
+      bleep_log::log_error(peek().line_number, peek().col_number,
+                           "Expected ']'");
+    }
+    advance();
+
+    auto expr = std::make_unique<ArrayLiteral>(
+        std::vector<std::unique_ptr<Expr>>{},
+        SourceLoc{type.line_number, type.col_number}, type.type);
+    return std::make_unique<BindingDeclrStmt>(
+        SourceLoc{sym.line_number, sym.col_number}, std::move(expr),
+        is_immutable, std::get<std::string>(sym.value));
+  }
+
   return std::make_unique<BindingDeclrStmt>(
       SourceLoc{sym.line_number, sym.col_number}, do_expression(), is_immutable,
       std::get<std::string>(sym.value));

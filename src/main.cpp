@@ -11,13 +11,6 @@ int main(int argc, char *argv[])
   }
 
   // TODO: add lshift and rshift
-  // TODO: add modulo
-
   Parser(Lexer(argv[1]).do_lexing()).do_parsing();
-
-  // std::vector<Token> tokens = Lexer(argv[1]).do_lexing();
-  // for (const Token &tk : tokens) {
-  //   tk.print_token();
-  // }
   return 0;
 }

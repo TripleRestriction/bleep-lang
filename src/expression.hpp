@@ -7,6 +7,7 @@
 struct Expr {
   virtual ~Expr() = default;
   virtual TokenValue eval(Environment &env) const = 0;
+  virtual const TokenValue *eval_ref(Environment &env) const;
 };
 // left + right, left - right etc
 struct BinaryExpr : Expr {
@@ -36,13 +37,16 @@ struct ScalarExpr : Expr {
   ScalarExpr(Token t);
   // retrives value from the symbol table
   TokenValue eval(Environment &env) const override;
+  const TokenValue *eval_ref(Environment &) const override;
 };
 
 // array[x]
 struct IndexOf : Expr {
   std::unique_ptr<Expr> target;
   std::unique_ptr<Expr> index;
-  IndexOf(std::unique_ptr<Expr> target, std::unique_ptr<Expr> index);
+  SourceLoc loc;
+  IndexOf(std::unique_ptr<Expr> target, std::unique_ptr<Expr> index,
+          SourceLoc loc);
   TokenValue eval(Environment &env) const override;
 };
 

@@ -1,6 +1,7 @@
 #include "environment.hpp"
 #include "logger.hpp"
 #include "token.hpp"
+#include <string>
 Environment::Environment()
 {
   // create main frame
@@ -55,6 +56,27 @@ void Environment::scalar_modify(const std::string &scalar_name,
             bleep_log::log_error(linenum, colnum, "index out of bounds");
           }
           (*str)[*idx] = (*rhs)[0];
+          return;
+        }
+        if (auto *str = std::get_if<std::vector<std::string>>(
+                &iter->second.value)) {
+          const auto *rhs = std::get_if<std::string>(&new_value);
+          if (!rhs || rhs->size() != 1) {
+            bleep_log::log_error(linenum, colnum,
+                                 "expected a single character");
+          }
+          if (*idx >= str->size()) {
+            bleep_log::log_error(linenum, colnum, "index out of bounds");
+          }
+          (*str)[*idx] = (*rhs)[0];
+          return;
+        }
+        if (auto *str = std::get_if<std::vector<double>>(&iter->second.value)) {
+          const auto *rhs = std::get_if<double>(&new_value);
+          if (*idx >= str->size()) {
+            bleep_log::log_error(linenum, colnum, "index out of bounds");
+          }
+          (*str)[*idx] = (*rhs);
           return;
         }
         bleep_log::log_error(linenum, colnum,

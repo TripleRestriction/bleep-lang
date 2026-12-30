@@ -1,5 +1,6 @@
 #include "token.hpp"
 #include <iostream>
+#include <string>
 std::ostream &operator<<(std::ostream &os, const TokenValue &value)
 {
   // check what type our variant holds
@@ -13,9 +14,21 @@ std::ostream &operator<<(std::ostream &os, const TokenValue &value)
   } else if (std::holds_alternative<bool>(value)) {
     os << (std::get<bool>(value) ? "true" : "false");
   } else if (std::holds_alternative<std::vector<double>>(value)) {
-    os << "<num[] at " << (&std::get<std::vector<double>>(value)) << ">";
+    const char *sep = "";
+    os << "[";
+    for (const auto &item : std::get<std::vector<double>>(value)) {
+      os << sep << item;
+      sep = ", ";
+    }
+    os << "]";
   } else if (std::holds_alternative<std::vector<std::string>>(value)) {
-    os << "<str[] at " << (&std::get<std::vector<std::string>>(value)) << ">";
+    const char *sep = "";
+    os << "[";
+    for (const auto &item : std::get<std::vector<std::string>>(value)) {
+      os << sep << item;
+      sep = ", ";
+    }
+    os << "]";
   }
 
   return os;
