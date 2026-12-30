@@ -29,6 +29,7 @@ class Parser
   std::unique_ptr<Stmt> do_assignment();
   std::unique_ptr<Stmt> do_while();
   std::unique_ptr<Stmt> do_binding(bool is_immutable);
+  std::unique_ptr<Stmt> do_input();
 
 public:
   Parser(std::vector<Token> tokens);

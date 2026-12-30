@@ -1,1 +1,4 @@
-print --3
+var bro = ["bb", "aa"]
+var x = 0
+bro[x + 1] = "aa"
+print bro + "\n"

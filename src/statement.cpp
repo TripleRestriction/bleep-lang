@@ -3,6 +3,9 @@
 #include "logger.hpp"
 #include "token.hpp"
 #include <iostream>
+#include <memory>
+#include <sstream>
+#include <string>
 #include <utility>
 #include <variant>
 PrintStmt::PrintStmt(std::unique_ptr<Expr> expr) : expr(std::move(expr))

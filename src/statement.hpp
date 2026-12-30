@@ -4,6 +4,7 @@
 #include "expression.hpp"
 #include "sourceloc.hpp"
 #include <memory>
+#include <string>
 
 struct Stmt {
   // SourceLoc loc;
@@ -78,4 +79,5 @@ struct AssignmentStmt : Stmt {
                  std::unique_ptr<Expr> idx = nullptr);
   void execute(Environment &env) override;
 };
+
 #endif

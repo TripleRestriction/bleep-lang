@@ -58,35 +58,32 @@ void Environment::scalar_modify(const std::string &scalar_name,
           (*str)[*idx] = (*rhs)[0];
           return;
         }
-        if (auto *str = std::get_if<std::vector<std::string>>(
+        if (auto *str_arr = std::get_if<std::vector<std::string>>(
                 &iter->second.value)) {
           const auto *rhs = std::get_if<std::string>(&new_value);
-          if (!rhs || rhs->size() != 1) {
-            bleep_log::log_error(linenum, colnum,
-                                 "expected a single character");
+          if (!rhs) {
+            bleep_log::log_error(linenum, colnum, "expected a string");
           }
-          if (*idx >= str->size()) {
+          if (*idx >= str_arr->size()) {
             bleep_log::log_error(linenum, colnum, "index out of bounds");
           }
-          (*str)[*idx] = (*rhs)[0];
+          (*str_arr)[*idx] = std::move(*rhs);
           return;
         }
-        if (auto *str = std::get_if<std::vector<double>>(&iter->second.value)) {
+        if (auto *num_arr = std::get_if<std::vector<double>>(
+                &iter->second.value)) {
           const auto *rhs = std::get_if<double>(&new_value);
-          if (*idx >= str->size()) {
+          if (!rhs) {
+            bleep_log::log_error(linenum, colnum, "expected a number");
+          }
+          if (*idx >= num_arr->size()) {
             bleep_log::log_error(linenum, colnum, "index out of bounds");
           }
-          (*str)[*idx] = (*rhs);
+          (*num_arr)[*idx] = *rhs;
           return;
         }
         bleep_log::log_error(linenum, colnum,
                              "cannot index assign to: " + scalar_name);
-      }
-      // using std::ranges::index...no need for complex type checking
-      if (iter->second.value.index() != new_value.index()) {
-        bleep_log::log_error(linenum, colnum,
-                             "attempt assign value of wrong type to: " +
-                                 scalar_name);
       }
       iter->second.value = std::move(new_value);
       return;

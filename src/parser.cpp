@@ -13,6 +13,8 @@ Parser::Parser(std::vector<Token> tokens) : tokens(tokens)
 int Parser::get_precedence(const Token &tk)
 {
   switch (tk.type) {
+  case TOKEN_TYPE::EQUAL:
+    return 10;
   case TOKEN_TYPE::COND_OR:
     return 20;
   case TOKEN_TYPE::COND_AND:
@@ -60,6 +62,7 @@ bool Parser::is_binary(const Token &tk)
   case MODULO:
   case COND_AND:
   case COND_OR:
+  case EQUAL:
   case GREATER:
   case LESSER:
   case GREAT_OR_EQUAL:
@@ -80,7 +83,7 @@ bool Parser::is_binary(const Token &tk)
 bool Parser::is_right_associative(const Token &tk)
 {
   switch (tk.type) {
-  // case EQUAL:
+  case EQUAL:
   case POWER:
     return true;
   default:
