@@ -257,14 +257,14 @@ ScalarExpr::ScalarExpr(Token t) : t(t)
 
 TokenValue ScalarExpr::eval(Environment &env) const
 {
-  return env.scalar_lookup(std::get<std::string>(t.value), t.line_number,
-                           t.col_number);
+  return env.binding_lookup(std::get<std::string>(t.value), t.line_number,
+                            t.col_number);
 }
 
 const TokenValue *ScalarExpr::eval_ref(Environment &env) const
 {
-  return &env.scalar_lookup(std::get<std::string>(t.value), t.line_number,
-                            t.col_number);
+  return &env.binding_lookup(std::get<std::string>(t.value), t.line_number,
+                             t.col_number);
 }
 
 IndexOf::IndexOf(std::unique_ptr<Expr> target, std::unique_ptr<Expr> index,

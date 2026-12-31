@@ -260,32 +260,28 @@ std::unique_ptr<Stmt> Parser::do_binding(bool is_immutable)
 }
 
 // c1: <identifier> = <expression>
-// c2: id[expr] = expr
+// c2: id([expr])+ = expr // idk regex
 std::unique_ptr<Stmt> Parser::do_assignment()
 {
   const auto &sym = peek();
   advance(); // consume sym
-  // doing c2
-  if (peek().type == TOKEN_TYPE::LEFT_BRAKET) {
+
+  std::vector<std::unique_ptr<Expr>> indices;
+  while (peek().type == TOKEN_TYPE::LEFT_BRAKET) {
     advance(); // consume [
-    auto idx = do_expression();
-    if (advance().type != TOKEN_TYPE::RIGHT_BRAKET) // consume ]
-    {
+    indices.push_back(do_expression());
+    if (advance().type != TOKEN_TYPE::RIGHT_BRAKET) { // consume ]
       bleep_log::log_error(sym.line_number, sym.col_number, "expected ]");
     }
-    if (advance().type != TOKEN_TYPE::EQUAL) {
-      bleep_log::log_error(sym.line_number, sym.col_number, "expected =");
-    }
-
-    return std::make_unique<AssignmentStmt>(
-        SourceLoc{sym.line_number, sym.col_number}, do_expression(),
-        std::get<std::string>(sym.value), std::move(idx));
   }
-  // doing c1
-  advance(); // consume '='
+
+  if (advance().type != TOKEN_TYPE::EQUAL) { // consume =
+    bleep_log::log_error(sym.line_number, sym.col_number, "expected =");
+  }
+
   return std::make_unique<AssignmentStmt>(
       SourceLoc{sym.line_number, sym.col_number}, do_expression(),
-      std::get<std::string>(sym.value));
+      std::get<std::string>(sym.value), std::move(indices));
 }
 
 // while <expression> {block}

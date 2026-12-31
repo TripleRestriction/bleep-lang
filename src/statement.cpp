@@ -2,9 +2,9 @@
 #include "environment.hpp"
 #include "logger.hpp"
 #include "token.hpp"
+#include <cstdlib>
 #include <iostream>
 #include <memory>
-#include <sstream>
 #include <string>
 #include <utility>
 #include <variant>
@@ -46,7 +46,7 @@ BindingDeclrStmt::BindingDeclrStmt(SourceLoc loc, std::unique_ptr<Expr> expr,
 
 void BindingDeclrStmt::execute(Environment &env)
 {
-  env.scalar_create(id, expr->eval(env), !is_immutable, loc.line, loc.col);
+  env.binding_create(id, expr->eval(env), !is_immutable, loc.line, loc.col);
 }
 
 ExitStmt::ExitStmt(SourceLoc loc, std::unique_ptr<Expr> expr)
@@ -65,25 +65,27 @@ void ExitStmt::execute(Environment &env)
 }
 
 AssignmentStmt::AssignmentStmt(SourceLoc loc, std::unique_ptr<Expr> expr,
-                               std::string id, std::unique_ptr<Expr> idx)
-    : expr(std::move(expr)), id(id), loc(loc), idx(std::move(idx))
+                               std::string id,
+                               std::vector<std::unique_ptr<Expr>> indices)
+    : expr(std::move(expr)), id(id), loc(loc), indices(std::move(indices))
 {
 }
 
 void AssignmentStmt::execute(Environment &env)
 {
-  // case for strings / arrays
-  if (idx != nullptr) {
-    TokenValue idx_val = idx->eval(env);
+  std::vector<size_t> eval_indices;
+  eval_indices.reserve(indices.size());
+
+  for (const auto &idx_expr : indices) {
+    TokenValue idx_val = idx_expr->eval(env);
     const auto *i_dbl = std::get_if<double>(&idx_val);
     if (!i_dbl) {
       bleep_log::log_error(loc.line, loc.col, "expected number inside []");
     }
-    size_t idx_i = static_cast<size_t>(std::abs(*i_dbl));
-    env.scalar_modify(id, expr->eval(env), loc.line, loc.col, idx_i);
-    return;
+    eval_indices.push_back(static_cast<size_t>(std::abs(*i_dbl)));
   }
-  env.scalar_modify(id, expr->eval(env), loc.line, loc.col);
+
+  env.binding_modify(id, expr->eval(env), loc.line, loc.col, eval_indices);
 }
 
 BlockStmt::BlockStmt(SourceLoc loc,

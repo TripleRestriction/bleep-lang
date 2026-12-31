@@ -74,9 +74,9 @@ struct AssignmentStmt : Stmt {
   std::string id;
   SourceLoc loc;
   // std::optional<size_t> idx;
-  std::unique_ptr<Expr> idx;
+  std::vector<std::unique_ptr<Expr>> indices;
   AssignmentStmt(SourceLoc loc, std::unique_ptr<Expr> expr, std::string id,
-                 std::unique_ptr<Expr> idx = nullptr);
+                 std::vector<std::unique_ptr<Expr>>);
   void execute(Environment &env) override;
 };
 
