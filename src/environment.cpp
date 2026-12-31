@@ -6,6 +6,8 @@ Environment::Environment()
 {
   // create main frame
   table_bindings.push_back(std::unordered_map<std::string, Symbol>());
+  table_funcs.push_back(
+      std::unordered_map<std::string, const FunctionDeclrStmt *>());
 }
 
 const TokenValue &Environment::binding_lookup(const std::string &scalar_name,
@@ -16,7 +18,7 @@ const TokenValue &Environment::binding_lookup(const std::string &scalar_name,
       return iter->second.value;
     }
   }
-  bleep_log::log_error(ln, cln, "no such scalar is defined: " + scalar_name);
+  bleep_log::log_error(ln, cln, "no such binding is defined: " + scalar_name);
 }
 
 void Environment::binding_create(const std::string &scalar_name, TokenValue val,
@@ -26,10 +28,35 @@ void Environment::binding_create(const std::string &scalar_name, TokenValue val,
   if (auto iter = table_bindings.back().find(scalar_name);
       iter != table_bindings.back().end()) {
     bleep_log::log_error(linenum, colnum,
-                         "scalar already exists in current frame");
+                         "binding already exists in current frame");
   } else {
     table_bindings.back()[scalar_name] = {std::move(val), is_mutable};
   }
+}
+
+void Environment::func_create(const std::string &func_name,
+                              const FunctionDeclrStmt *val, size_t linenum,
+                              size_t colnum)
+{
+  if (auto iter = table_funcs.back().find(func_name);
+      iter != table_funcs.back().end()) {
+    bleep_log::log_error(linenum, colnum,
+                         "function already exists in current frame");
+  } else {
+    table_funcs.back()[func_name] = val;
+  }
+}
+
+const FunctionDeclrStmt *Environment::func_lookup(const std::string &id,
+                                                  size_t linenum,
+                                                  size_t col_num) const
+{
+  for (auto it = table_funcs.rbegin(); it != table_funcs.rend(); ++it) {
+    if (auto iter = it->find(id); iter != it->end()) {
+      return iter->second;
+    }
+  }
+  bleep_log::log_error(linenum, col_num, "no such function is defined: " + id);
 }
 
 void Environment::binding_modify(const std::string &scalar_name,
@@ -41,7 +68,7 @@ void Environment::binding_modify(const std::string &scalar_name,
     if (auto iter = it->find(scalar_name); iter != it->end()) {
       if (!iter->second.is_mutable) {
         bleep_log::log_error(linenum, colnum,
-                             "attempt to modify an immutable scalar: " +
+                             "attempt to modify an immutable binding: " +
                                  scalar_name);
       }
 
@@ -118,18 +145,21 @@ void Environment::binding_modify(const std::string &scalar_name,
     }
   }
   bleep_log::log_error(linenum, colnum,
-                       "no such scalar is defined: " + scalar_name);
+                       "no such binding is defined: " + scalar_name);
 }
 
 void Environment::create_frame()
 {
   table_bindings.push_back(std::unordered_map<std::string, Symbol>());
+  table_funcs.push_back(
+      std::unordered_map<std::string, const FunctionDeclrStmt *>());
 }
 
 void Environment::delete_crnt_frame(size_t line, size_t col)
 {
   if (table_bindings.size() > 1) {
     table_bindings.pop_back();
+    table_funcs.pop_back();
   } else {
     bleep_log::log_error(line, col, "Attempt to delete the main frame");
   }

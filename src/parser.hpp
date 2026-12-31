@@ -30,6 +30,8 @@ class Parser
   std::unique_ptr<Stmt> do_while();
   std::unique_ptr<Stmt> do_binding(bool is_immutable);
   std::unique_ptr<Stmt> do_input();
+  std::unique_ptr<Stmt> do_func_declr();
+  std::unique_ptr<Stmt> do_expr(); // only for funcs rn may reuse if i do repl
 
 public:
   Parser(std::vector<Token> tokens);

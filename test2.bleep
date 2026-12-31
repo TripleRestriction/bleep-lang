@@ -1,3 +1,12 @@
 var bro = ["bb", "aa"]
 bro[0][-0.9] = "a"
 print bro + "\n"
+func bro(x, y){
+print x + y + "\n"
+}
+
+func notbro(){
+print "i wanna sleep\n"
+}
+notbro()
+bro(3 + 4 + 5, 6)

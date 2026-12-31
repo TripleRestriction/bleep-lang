@@ -2,6 +2,7 @@
 #include "environment.hpp"
 #include "logger.hpp"
 #include "sourceloc.hpp"
+#include "statement.hpp"
 #include "token.hpp"
 #include <cmath>
 #include <sstream>
@@ -369,4 +370,34 @@ TokenValue ArrayLiteral::eval(Environment &env) const
   }
 
   bleep_log::log_error(loc.line, loc.col, "invalid type to form an array");
+}
+
+CallExpr::CallExpr(std::string name, std::vector<std::unique_ptr<Expr>> args,
+                   SourceLoc loc)
+    : func_name(name), args(std::move(args)), loc(loc)
+{
+}
+
+TokenValue CallExpr::eval(Environment &env) const
+{
+  const FunctionDeclrStmt *f = env.func_lookup(func_name, loc.line, loc.col);
+  if (args.size() != f->params.size()) {
+    bleep_log::log_error(loc.line, loc.col,
+                         "mismatch in expected argument count");
+  }
+
+  std::vector<TokenValue> arg_vals;
+  arg_vals.reserve(args.size());
+  for (const auto &arg : args) {
+    arg_vals.push_back(arg->eval(env));
+  }
+  env.create_frame();
+  for (size_t i = 0; i < f->params.size(); i++) {
+    env.binding_create(f->params[i], std::move(arg_vals[i]), true, loc.line,
+                       loc.col);
+  }
+
+  f->block->execute(env);
+  env.delete_crnt_frame(loc.line, loc.col);
+  return 0.0;
 }

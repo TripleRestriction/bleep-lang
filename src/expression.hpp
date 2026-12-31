@@ -59,4 +59,13 @@ struct ArrayLiteral : Expr {
                TOKEN_TYPE t);
   TokenValue eval(Environment &env) const override;
 };
+
+struct CallExpr : Expr {
+  std::string func_name;
+  std::vector<std::unique_ptr<Expr>> args;
+  SourceLoc loc;
+  CallExpr(std::string name, std::vector<std::unique_ptr<Expr>> args,
+           SourceLoc loc);
+  TokenValue eval(Environment &env) const override;
+};
 #endif

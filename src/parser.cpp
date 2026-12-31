@@ -157,25 +157,6 @@ std::unique_ptr<Expr> Parser::do_expr_infix(std::unique_ptr<Expr> left,
     }
     return std::make_unique<IndexOf>(std::move(left), std::move(expr),
                                      SourceLoc{op.line_number, op.col_number});
-  }
-  if (op.type == TOKEN_TYPE::LEFT_PAREN) {
-    bleep_log::log_error(op.line_number, op.col_number,
-                         "TODO: Function calls!");
-    // std::vector<std::unique_ptr<Expr>> args;
-    // if (peek().type != TOKEN_TYPE::RIGHT_PAREN) {
-    //   while (true) {
-    //     args.push_back(do_expression(0));
-    //     if (peek().type == TOKEN_TYPE::COMMA) {
-    //       advance();
-    //     } else {
-    //       break;
-    //     }
-    //   }
-    // }
-    // if (peek().type != TOKEN_TYPE::RIGHT_PAREN) {
-    //   bleep_log::log_error(peek().line_number, peek().col_number,
-    //                        "Expected ')' after arguments");
-    // }
   } else {
     bleep_log::log_error(op.line_number, op.col_number,
                          "Invalid first token for binary expression " +
@@ -213,6 +194,36 @@ std::unique_ptr<Stmt> Parser::do_exit()
   const auto &exit = advance();
   return std::make_unique<ExitStmt>(
       SourceLoc{exit.line_number, exit.col_number}, do_expression());
+}
+
+// <id>(args)
+std::unique_ptr<Stmt> Parser::do_expr()
+{
+  const auto &id = advance();
+  if (advance().type != TOKEN_TYPE::LEFT_PAREN) {
+    bleep_log::log_error(id.line_number, id.col_number, "expected (");
+  }
+
+  std::vector<std::unique_ptr<Expr>> args;
+  if (peek().type != TOKEN_TYPE::RIGHT_PAREN) {
+    while (true) {
+      args.push_back(do_expression());
+      if (peek().type != TOKEN_TYPE::COMMA) {
+        break;
+      }
+      advance(); // eat ','
+    }
+  }
+
+  if (advance().type != TOKEN_TYPE::RIGHT_PAREN) {
+    bleep_log::log_error(id.line_number, id.col_number, "expected )");
+  }
+
+  auto call = std::make_unique<CallExpr>(
+      std::get<std::string>(id.value), std::move(args),
+      SourceLoc{id.line_number, id.col_number});
+
+  return std::make_unique<ExprStmt>(std::move(call));
 }
 
 // c1: var|const <identifier> = <expression>
@@ -302,6 +313,49 @@ std::unique_ptr<Stmt> Parser::do_while()
       SourceLoc{sym.line_number, sym.col_number});
 }
 
+// func <id>(params) {block}
+std::unique_ptr<Stmt> Parser::do_func_declr()
+{
+  const auto &sym = advance();
+  if (sym.type != TOKEN_TYPE::IDENTIFIER) {
+    bleep_log::log_error(sym.line_number, sym.col_number,
+                         "expected function name");
+  }
+  if (advance().type != TOKEN_TYPE::LEFT_PAREN) {
+    bleep_log::log_error(sym.line_number, sym.col_number, "expected (");
+  }
+  // parse params?
+  std::vector<std::string> params;
+  if (peek().type != TOKEN_TYPE::RIGHT_PAREN) {
+    while (true) {
+      const auto &p = advance();
+      if (p.type != TOKEN_TYPE::IDENTIFIER) {
+        bleep_log::log_error(p.line_number, p.col_number,
+                             "expected parameter name");
+      }
+      params.push_back(std::get<std::string>(p.value));
+      if (peek().type != TOKEN_TYPE::COMMA) {
+        break;
+      }
+      advance();
+    }
+  }
+  if (advance().type != TOKEN_TYPE::RIGHT_PAREN) {
+    bleep_log::log_error(sym.line_number, sym.col_number, "expected )");
+  }
+  if (peek().type != TOKEN_TYPE::LEFT_BRACE) {
+    bleep_log::log_error(sym.line_number, sym.col_number,
+                         "expected { for the body of function");
+  }
+  advance();
+  auto block = parse_until(TOKEN_TYPE::RIGHT_BRACE);
+  auto block_stmt = std::make_unique<BlockStmt>(
+      SourceLoc{sym.line_number, sym.col_number}, std::move(block));
+  return std::make_unique<FunctionDeclrStmt>(
+      std::get<std::string>(sym.value), std::move(params),
+      std::move(block_stmt), SourceLoc{sym.line_number, sym.col_number});
+}
+
 // 'if <expression> {then block} else{else block}'
 std::unique_ptr<Stmt> Parser::do_if()
 {
@@ -360,6 +414,10 @@ std::vector<std::unique_ptr<Stmt>> Parser::parse_until(TOKEN_TYPE until)
       advance();
       statements.push_back(do_binding(false));
       break;
+    case TOKEN_TYPE::FUNC:
+      advance();
+      statements.push_back(do_func_declr());
+      break;
     case TOKEN_TYPE::CONST:
       advance();
       statements.push_back(do_binding(true));
@@ -368,6 +426,8 @@ std::vector<std::unique_ptr<Stmt>> Parser::parse_until(TOKEN_TYPE until)
       if (peek(1).type == TOKEN_TYPE::EQUAL ||
           peek(1).type == TOKEN_TYPE::LEFT_BRAKET) {
         statements.push_back(do_assignment());
+      } else if (peek(1).type == TOKEN_TYPE::LEFT_PAREN) {
+        statements.push_back(do_expr());
       } else {
         bleep_log::log_error(peek().line_number, peek().col_number,
                              "unexpected identifier " +

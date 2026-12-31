@@ -1,5 +1,6 @@
 #include "statement.hpp"
 #include "environment.hpp"
+#include "expression.hpp"
 #include "logger.hpp"
 #include "token.hpp"
 #include <cstdlib>
@@ -126,4 +127,27 @@ void IfStmt::execute(Environment &env)
         loc.line, loc.col,
         "If statement expected bool, got something that is not a bool");
   }
+}
+
+FunctionDeclrStmt::FunctionDeclrStmt(std::string name,
+                                     std::vector<std::string> params,
+                                     std::unique_ptr<BlockStmt> block,
+                                     SourceLoc loc)
+    : func_name(std::move(name)), params(std::move(params)),
+      block(std::move(block)), loc(loc)
+{
+}
+
+void FunctionDeclrStmt::execute(Environment &env)
+{
+  env.func_create(func_name, this, loc.line, loc.col);
+}
+
+ExprStmt::ExprStmt(std::unique_ptr<Expr> expr) : expr(std::move(expr))
+{
+}
+
+void ExprStmt::execute(Environment &env)
+{
+  expr->eval(env);
 }

@@ -80,4 +80,19 @@ struct AssignmentStmt : Stmt {
   void execute(Environment &env) override;
 };
 
+struct FunctionDeclrStmt : Stmt {
+  std::string func_name;
+  std::vector<std::string> params;
+  std::unique_ptr<BlockStmt> block;
+  SourceLoc loc;
+  FunctionDeclrStmt(std::string name, std::vector<std::string> params,
+                    std::unique_ptr<BlockStmt> block, SourceLoc loc);
+  void execute(Environment &env) override;
+};
+
+struct ExprStmt : Stmt {
+  std::unique_ptr<Expr> expr;
+  ExprStmt(std::unique_ptr<Expr> expr);
+  void execute(Environment &env) override;
+};
 #endif

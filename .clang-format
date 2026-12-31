@@ -1,0 +1,12 @@
+BasedOnStyle: LLVM
+IndentWidth: 2
+UseTab: Never
+NamespaceIndentation: All
+BreakBeforeBraces: Linux
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortFunctionsOnASingleLine: None
+PenaltyBreakAssignment: 1000
+ColumnLimit: 80
+IndentCaseLabels: false
+SpaceBeforeParens: ControlStatements
