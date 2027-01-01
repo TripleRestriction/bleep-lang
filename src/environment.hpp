@@ -32,5 +32,6 @@ public:
                                        size_t col_num) const;
   void create_frame();
   void delete_crnt_frame(size_t line, size_t col);
+  size_t frame_count() const;
 };
 #endif

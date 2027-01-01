@@ -164,3 +164,8 @@ void Environment::delete_crnt_frame(size_t line, size_t col)
     bleep_log::log_error(line, col, "Attempt to delete the main frame");
   }
 }
+
+size_t Environment::frame_count() const
+{
+  return table_bindings.size();
+}

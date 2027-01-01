@@ -151,3 +151,15 @@ void ExprStmt::execute(Environment &env)
 {
   expr->eval(env);
 }
+
+RetStmt::RetStmt(std::unique_ptr<Expr> expr) : expr(std::move(expr))
+{
+}
+
+void RetStmt::execute(Environment &env)
+{
+  if (expr == nullptr) {
+    throw TokenValue{std::monostate{}};
+  }
+  throw expr->eval(env);
+}

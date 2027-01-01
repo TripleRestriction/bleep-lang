@@ -385,19 +385,25 @@ TokenValue CallExpr::eval(Environment &env) const
     bleep_log::log_error(loc.line, loc.col,
                          "mismatch in expected argument count");
   }
-
   std::vector<TokenValue> arg_vals;
   arg_vals.reserve(args.size());
   for (const auto &arg : args) {
     arg_vals.push_back(arg->eval(env));
   }
+  size_t saved = env.frame_count();
   env.create_frame();
   for (size_t i = 0; i < f->params.size(); i++) {
     env.binding_create(f->params[i], std::move(arg_vals[i]), true, loc.line,
                        loc.col);
   }
-
-  f->block->execute(env);
-  env.delete_crnt_frame(loc.line, loc.col);
-  return 0.0;
+  TokenValue result = 0.0;
+  try {
+    f->block->execute(env);
+  } catch (TokenValue &val) {
+    result = std::move(val);
+  }
+  while (env.frame_count() > saved) {
+    env.delete_crnt_frame(loc.line, loc.col);
+  }
+  return result;
 }

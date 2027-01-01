@@ -42,7 +42,7 @@ int Parser::get_precedence(const Token &tk)
     return 100;
   case TOKEN_TYPE::POWER:
     return 120;
-  case TOKEN_TYPE::LEFT_PAREN:
+  // case TOKEN_TYPE::LEFT_PAREN:
   case TOKEN_TYPE::LEFT_BRAKET:
   case TOKEN_TYPE::DOT:
     return 130;
@@ -128,12 +128,31 @@ std::unique_ptr<Expr> Parser::do_expr_prefix(const Token &tk)
     auto expr = do_expression(0);
     if (peek().type != TOKEN_TYPE::RIGHT_PAREN) {
       bleep_log::log_error(tk.line_number, tk.col_number,
-                           "Non-terminated left parenthesis");
+                           "Unterminated left parenthesis");
     }
     // consume the )
     advance();
     return expr;
   } else if (tk.type == TOKEN_TYPE::IDENTIFIER) {
+    if (peek().type == TOKEN_TYPE::LEFT_PAREN) {
+      advance(); // eat (
+      std::vector<std::unique_ptr<Expr>> args;
+      if (peek().type != TOKEN_TYPE::RIGHT_PAREN) {
+        while (true) {
+          args.push_back(do_expression());
+          if (peek().type != TOKEN_TYPE::COMMA) {
+            break;
+          }
+          advance(); // eat ','
+        }
+      }
+      if (advance().type != TOKEN_TYPE::RIGHT_PAREN) {
+        bleep_log::log_error(tk.line_number, tk.col_number, "expected )");
+      }
+      return std::make_unique<CallExpr>(
+          std::get<std::string>(tk.value), std::move(args),
+          SourceLoc{tk.line_number, tk.col_number});
+    }
     return std::make_unique<ScalarExpr>(std::move(tk));
   } else {
     bleep_log::log_error(tk.line_number, tk.col_number,
@@ -194,6 +213,21 @@ std::unique_ptr<Stmt> Parser::do_exit()
   const auto &exit = advance();
   return std::make_unique<ExitStmt>(
       SourceLoc{exit.line_number, exit.col_number}, do_expression());
+}
+
+// 'return <expression>'
+std::unique_ptr<Stmt> Parser::do_ret()
+{
+  const auto &ret = advance();
+  if (func_depth == 0) {
+    bleep_log::log_error(ret.line_number, ret.col_number, "stray return found");
+  }
+  if (peek().line_number != ret.line_number ||
+      peek().type == TOKEN_TYPE::RIGHT_BRACE ||
+      peek().type == TOKEN_TYPE::END_OF_FILE) {
+    return std::make_unique<RetStmt>(nullptr);
+  }
+  return std::make_unique<RetStmt>(do_expression());
 }
 
 // <id>(args)
@@ -348,7 +382,9 @@ std::unique_ptr<Stmt> Parser::do_func_declr()
                          "expected { for the body of function");
   }
   advance();
+  func_depth++;
   auto block = parse_until(TOKEN_TYPE::RIGHT_BRACE);
+  func_depth--;
   auto block_stmt = std::make_unique<BlockStmt>(
       SourceLoc{sym.line_number, sym.col_number}, std::move(block));
   return std::make_unique<FunctionDeclrStmt>(
@@ -399,6 +435,9 @@ std::vector<std::unique_ptr<Stmt>> Parser::parse_until(TOKEN_TYPE until)
     switch (peek().type) {
     case TOKEN_TYPE::EXIT:
       statements.push_back(do_exit());
+      break;
+    case TOKEN_TYPE::RETURN:
+      statements.push_back(do_ret());
       break;
     case TOKEN_TYPE::PRINT:
       advance();

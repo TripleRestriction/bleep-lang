@@ -95,4 +95,11 @@ struct ExprStmt : Stmt {
   ExprStmt(std::unique_ptr<Expr> expr);
   void execute(Environment &env) override;
 };
+
+// return <expression>
+struct RetStmt : Stmt {
+  std::unique_ptr<Expr> expr;
+  RetStmt(std::unique_ptr<Expr> expr);
+  void execute(Environment &env) override;
+};
 #endif

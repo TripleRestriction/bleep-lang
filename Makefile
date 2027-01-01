@@ -1,2 +1,2 @@
 default:
-	g++ src/*.cpp -o bleep -Wextra -Wall
+	g++ -O2 src/*.cpp -o bleep -Wextra -Wall
