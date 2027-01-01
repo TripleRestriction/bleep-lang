@@ -4,9 +4,14 @@
 #include "sourceloc.hpp"
 #include "statement.hpp"
 #include "token.hpp"
+#include <chrono>
 #include <cmath>
+#include <cstdlib>
+#include <format>
+#include <iostream>
 #include <sstream>
 #include <string>
+#include <thread>
 #include <variant>
 
 const TokenValue *Expr::eval_ref(Environment &) const
@@ -386,16 +391,110 @@ CallExpr::CallExpr(std::string name, std::vector<std::unique_ptr<Expr>> args,
 
 TokenValue CallExpr::eval(Environment &env) const
 {
-  const FunctionDeclrStmt *f = env.func_lookup(func_name, loc.line, loc.col);
-  if (args.size() != f->params.size()) {
-    bleep_log::log_error(loc.line, loc.col,
-                         "mismatch in expected argument count");
-  }
   std::vector<TokenValue> arg_vals;
   arg_vals.reserve(args.size());
   for (const auto &arg : args) {
     arg_vals.push_back(arg->eval(env));
   }
+
+  // feels like a very bad way of doing it but I AM LAZY
+  if (func_name == "len") {
+    if (arg_vals.size() != 1)
+      bleep_log::log_error(loc.line, loc.col, "len() takes 1 arg");
+    if (auto *s = std::get_if<std::string>(&arg_vals[0]))
+      return (double)s->size();
+    if (auto *v = std::get_if<std::vector<double>>(&arg_vals[0]))
+      return (double)v->size();
+    if (auto *v = std::get_if<std::vector<std::string>>(&arg_vals[0]))
+      return (double)v->size();
+    bleep_log::log_error(loc.line, loc.col, "len() expects string or array");
+  }
+
+  if (func_name == "input") {
+    if (arg_vals.size() == 1) {
+      if (auto *n = std::get_if<double>(&arg_vals[0])) {
+        size_t count = static_cast<int>(std::abs(*n));
+        std::string s(count, '\0');
+        std::cin.read(s.data(), count);
+        s.resize(std::cin.gcount());
+        return s;
+      }
+      if (auto *p = std::get_if<std::string>(&arg_vals[0]))
+        std::cout << *p << std::flush;
+    }
+    std::string s;
+    std::getline(std::cin, s);
+    return s;
+  }
+
+  if (func_name == "to_num") {
+    if (arg_vals.size() != 1)
+      bleep_log::log_error(loc.line, loc.col, "to_num() takes 1 arg");
+    if (auto *s = std::get_if<std::string>(&arg_vals[0]))
+      return std::stod(*s);
+    if (auto *d = std::get_if<double>(&arg_vals[0]))
+      return *d;
+    bleep_log::log_error(loc.line, loc.col,
+                         "to_num() expects string or number");
+  }
+
+  if (func_name == "to_str") {
+    if (arg_vals.size() != 1)
+      bleep_log::log_error(loc.line, loc.col, "to_str() takes 1 arg");
+    if (auto *s = std::get_if<double>(&arg_vals[0]))
+      return std::format("{}", *s);
+    if (auto *d = std::get_if<std::string>(&arg_vals[0]))
+      return *d;
+    bleep_log::log_error(loc.line, loc.col,
+                         "to_str() expects string or number");
+  }
+
+  if (func_name == "chr") {
+    if (arg_vals.size() != 1)
+      bleep_log::log_error(loc.line, loc.col, "chr() takes 1 arg");
+    if (auto *n = std::get_if<double>(&arg_vals[0])) {
+      int code = static_cast<int>(*n);
+      if (code < 0 || code > 255)
+        bleep_log::log_error(loc.line, loc.col, "chr() arg out of range");
+      return std::string(1, static_cast<char>(code));
+    }
+    bleep_log::log_error(loc.line, loc.col, "chr() expects a number");
+  }
+
+  if (func_name == "ord") {
+    if (arg_vals.size() != 1)
+      bleep_log::log_error(loc.line, loc.col, "ord() takes 1 arg");
+    if (auto *s = std::get_if<std::string>(&arg_vals[0])) {
+      if (s->size() != 1)
+        bleep_log::log_error(loc.line, loc.col,
+                             "ord() expects a 1-character string");
+      return static_cast<double>(static_cast<unsigned char>((*s)[0]));
+    }
+    bleep_log::log_error(loc.line, loc.col, "ord() expects a string");
+  }
+
+  if (func_name == "sleep") {
+    if (arg_vals.size() != 1)
+      bleep_log::log_error(loc.line, loc.col, "sleep() takes 1 arg");
+    if (auto *n = std::get_if<double>(&arg_vals[0])) {
+      if (*n < 0)
+        bleep_log::log_error(loc.line, loc.col,
+                             "sleep() expects a positive number");
+      std::this_thread::sleep_for(
+          std::chrono::milliseconds(static_cast<long long>(*n)));
+      return 0.0;
+    }
+    bleep_log::log_error(loc.line, loc.col,
+                         "sleep() expects a number in milliseconds");
+  }
+
+  const FunctionDeclrStmt *f = env.func_lookup(func_name, loc.line, loc.col);
+
+  if (args.size() != f->params.size()) {
+    bleep_log::log_error(loc.line, loc.col,
+                         "mismatch in expected argument count");
+  }
+
   size_t saved = env.frame_count();
   env.create_frame();
   for (size_t i = 0; i < f->params.size(); i++) {

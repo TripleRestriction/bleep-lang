@@ -406,7 +406,10 @@ std::unique_ptr<Stmt> Parser::do_func_declr()
   }
   advance();
   func_depth++;
+  int saved_loop_depth = loop_depth;
+  loop_depth = 0;
   auto block = parse_until(TOKEN_TYPE::RIGHT_BRACE);
+  loop_depth = saved_loop_depth;
   func_depth--;
   auto block_stmt = std::make_unique<BlockStmt>(
       SourceLoc{sym.line_number, sym.col_number}, std::move(block));

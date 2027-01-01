@@ -1,0 +1,88 @@
+func run_bf(code) {
+    var tape = [0]
+    var ptr = 0
+    var pc = 0
+    var code_len = len(code)
+
+    while (pc < code_len) {
+        var cmd = code[pc]
+
+        if (cmd == ">") {
+            ptr = ptr + 1
+            if (ptr >= len(tape)) {
+                tape = tape + [0]
+            }
+        }
+
+        if (cmd == "<") {
+            if (ptr > 0) {
+                ptr = ptr - 1
+            }
+        }
+
+        if (cmd == "+") {
+            var val = tape[ptr] + 1
+            if (val == 256) {
+                val = 0
+            }
+            tape[ptr] = val
+        }
+
+        if (cmd == "-") {
+            var val = tape[ptr] - 1
+            if (val < 0) {
+                val = 255
+            }
+            tape[ptr] = val
+        }
+
+        if (cmd == ".") {
+            print chr(tape[ptr])
+        }
+
+        if (cmd == ",") {
+            var ch = input(1)
+            tape[ptr] = 0
+            if (len(ch) > 0) {
+                tape[ptr] = ord(ch)
+            }
+        }
+
+        if (cmd == "[") {
+            if (tape[ptr] == 0) {
+                var depth = 1
+                while (depth > 0) {
+                    pc = pc + 1
+                    var c = code[pc]
+                    if (c == "[") {
+                        depth = depth + 1
+                    }
+                    if (c == "]") {
+                        depth = depth - 1
+                    }
+                }
+            }
+        }
+
+        if (cmd == "]") {
+            if (tape[ptr] != 0) {
+                var depth = 1
+                while (depth > 0) {
+                    pc = pc - 1
+                    var c = code[pc]
+                    if (c == "]") {
+                        depth = depth + 1
+                    }
+                    if (c == "[") {
+                        depth = depth - 1
+                    }
+                }
+            }
+        }
+
+        pc = pc + 1
+    }
+}
+
+var hello_world = "++++++++[>++++[>++>+++>+++>+<<<<-]>+>+>->>+[<]<-]>>.>---.+++++++..+++.>>.<-.<.+++.------.--------.>>+.>++."
+run_bf(hello_world)

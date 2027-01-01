@@ -1,0 +1,121 @@
+func print_grid(grid, width, height) {
+    var y = 0
+    while (y < height) {
+        var row = ""
+        var x = 0
+        while (x < width) {
+            var idx = y * width + x
+            if (grid[idx] == 1) {
+                row = row + "#"
+            }
+            if (grid[idx] == 0) {
+                row = row + "."
+            }
+            x = x + 1
+        }
+        print row + "\n"
+        y = y + 1
+    }
+    print "====================\n"
+}
+
+func count_neighbors(grid, width, height, x, y) {
+    var count = 0
+    var dy = -1
+    while (dy <= 1) {
+        var dx = -1
+        while (dx <= 1) {
+            var is_self = 0
+            if (dx == 0) {
+                if (dy == 0) {
+                    is_self = 1
+                }
+            }
+
+            if (is_self == 0) {
+                var nx = x + dx
+                var ny = y + dy
+
+                if (nx < 0) {
+                    nx = width - 1
+                }
+                if (nx >= width) {
+                    nx = 0
+                }
+                if (ny < 0) {
+                    ny = height - 1
+                }
+                if (ny >= height) {
+                    ny = 0
+                }
+
+                var n_idx = ny * width + nx
+                count = count + grid[n_idx]
+            }
+            dx = dx + 1
+        }
+        dy = dy + 1
+    }
+    return count
+}
+
+func step(grid, width, height) {
+    var next_grid = num[]
+    var y = 0
+    while (y < height) {
+        var x = 0
+        while (x < width) {
+            var idx = y * width + x
+            var alive = grid[idx]
+            var neighbors = count_neighbors(grid, width, height, x, y)
+            var next_state = 0
+
+            if (alive == 1) {
+                if (neighbors == 2) {
+                    next_state = 1
+                }
+                if (neighbors == 3) {
+                    next_state = 1
+                }
+            }
+
+            if (alive == 0) {
+                if (neighbors == 3) {
+                    next_state = 1
+                }
+            }
+
+            next_grid = next_grid + [next_state]
+            x = x + 1
+        }
+        y = y + 1
+    }
+    return next_grid
+}
+
+var width = 20
+var height = 10
+var total = width * height
+var grid = num[]
+var i = 0
+while (i < total) {
+    grid = grid + [0]
+    i = i + 1
+}
+
+grid[1 * width + 2] = 1
+grid[2 * width + 3] = 1
+grid[3 * width + 1] = 1
+grid[3 * width + 2] = 1
+grid[3 * width + 3] = 1
+
+var gen = 0
+var max_gens = 1000000000000
+while (gen < max_gens) {
+    print "generation " + to_str(gen) + "\n"
+    print_grid(grid, width, height)
+    grid = step(grid, width, height)
+    gen = gen + 1
+    sleep(200)
+}
+
