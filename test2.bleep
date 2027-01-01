@@ -1,8 +1,9 @@
-func numbers(x){
-	if x == 67{
-	return "ew"
+func fib(n){
+	if n <= 1{
+		return n
 	}
-	print "hello!" + x
+	return fib(n - 1) + fib(n - 2)
 }
 
-print numbers (67)
+print fib(30) + "\n"
+
