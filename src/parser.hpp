@@ -6,9 +6,11 @@
 #include "token.hpp"
 #include <memory>
 #include <vector>
+
 class Parser
 {
   int func_depth = 0;
+  int loop_depth = 0;
   std::vector<Token> tokens;
   int get_precedence(const Token &tk);
   inline const Token &peek(size_t offset = 0) const;
@@ -32,8 +34,10 @@ class Parser
   std::unique_ptr<Stmt> do_binding(bool is_immutable);
   std::unique_ptr<Stmt> do_input();
   std::unique_ptr<Stmt> do_func_declr();
-  std::unique_ptr<Stmt> do_expr(); // only for funcs rn may reuse if i do repl
+  std::unique_ptr<Stmt> do_expr();
   std::unique_ptr<Stmt> do_ret();
+  std::unique_ptr<Stmt> do_break();
+  std::unique_ptr<Stmt> do_continue();
 
 public:
   Parser(std::vector<Token> tokens);

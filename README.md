@@ -1,5 +1,5 @@
 # bleep-lang
-A tree-walk interpreter for Bleep's grammar. Works on Pratt Parsing and hand written Recrusive Descent.
+A tree-walk interpreter for Bleep's grammar. Works on Pratt Parsing and hand written Recursive Descent.
 
 ## Compile on Linux
 ```

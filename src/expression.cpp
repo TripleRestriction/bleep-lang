@@ -231,16 +231,22 @@ TokenValue UnaryExpr::eval(Environment &env) const
     break;
 
   case TOKEN_TYPE::INCREMENT:
-    op = "INCREMENT";
-    if (r_num)
-      return *r_num + 1.0;
+  case TOKEN_TYPE::DECREMENT: {
+    op = (t.type == TOKEN_TYPE::INCREMENT) ? "INCREMENT" : "DECREMENT";
+    const auto *scalar = dynamic_cast<const ScalarExpr *>(right.get());
+    if (!scalar) {
+      bleep_log::log_error(t.line_number, t.col_number,
+                           "operand of " + op + " must be a variable");
+      return std::monostate{};
+    }
+    if (r_num) {
+      double updated = *r_num + (t.type == TOKEN_TYPE::INCREMENT ? 1.0 : -1.0);
+      env.binding_modify(std::get<std::string>(scalar->t.value), updated,
+                         t.line_number, t.col_number);
+      return updated;
+    }
     break;
-
-  case TOKEN_TYPE::DECREMENT:
-    op = "DECREMENT";
-    if (r_num)
-      return *r_num - 1.0;
-    break;
+  }
 
   default:
     bleep_log::log_error(t.line_number, t.col_number, "invalid unary operator");

@@ -215,6 +215,27 @@ std::unique_ptr<Stmt> Parser::do_exit()
       SourceLoc{exit.line_number, exit.col_number}, do_expression());
 }
 
+std::unique_ptr<Stmt> Parser::do_break()
+{
+  const auto &brake = advance();
+  if (loop_depth == 0) {
+    bleep_log::log_error(brake.line_number, brake.col_number,
+                         "stray break found");
+  }
+  return std::make_unique<BreakStmt>();
+}
+
+std::unique_ptr<Stmt> Parser::do_continue()
+{
+
+  const auto &cont = advance();
+  if (loop_depth == 0) {
+    bleep_log::log_error(cont.line_number, cont.col_number,
+                         "stray continue found");
+  }
+  return std::make_unique<ContinueStmt>();
+}
+
 // 'return <expression>'
 std::unique_ptr<Stmt> Parser::do_ret()
 {
@@ -339,7 +360,9 @@ std::unique_ptr<Stmt> Parser::do_while()
                          "expected { for the body of while loop");
   }
   advance();
+  loop_depth++;
   auto block = parse_until(TOKEN_TYPE::RIGHT_BRACE);
+  loop_depth--;
   auto block_stmt = std::make_unique<BlockStmt>(
       SourceLoc{sym.line_number, sym.col_number}, std::move(block));
   return std::make_unique<WhileStmt>(
@@ -436,6 +459,12 @@ std::vector<std::unique_ptr<Stmt>> Parser::parse_until(TOKEN_TYPE until)
     case TOKEN_TYPE::EXIT:
       statements.push_back(do_exit());
       break;
+    case TOKEN_TYPE::BREAK:
+      statements.push_back(do_break());
+      break;
+    case TOKEN_TYPE::CONTINUE:
+      statements.push_back(do_continue());
+      break;
     case TOKEN_TYPE::RETURN:
       statements.push_back(do_ret());
       break;
@@ -460,6 +489,10 @@ std::vector<std::unique_ptr<Stmt>> Parser::parse_until(TOKEN_TYPE until)
     case TOKEN_TYPE::CONST:
       advance();
       statements.push_back(do_binding(true));
+      break;
+    case TOKEN_TYPE::INCREMENT:
+    case TOKEN_TYPE::DECREMENT:
+      statements.push_back(std::make_unique<ExprStmt>(do_expression()));
       break;
     case TOKEN_TYPE::IDENTIFIER:
       if (peek(1).type == TOKEN_TYPE::EQUAL ||

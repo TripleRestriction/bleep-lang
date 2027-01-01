@@ -5,7 +5,6 @@
 #include "sourceloc.hpp"
 #include <memory>
 #include <string>
-
 struct Stmt {
   // SourceLoc loc;
   virtual ~Stmt() = default;
@@ -101,5 +100,19 @@ struct RetStmt : Stmt {
   std::unique_ptr<Expr> expr;
   RetStmt(std::unique_ptr<Expr> expr);
   void execute(Environment &env) override;
+};
+
+struct BreakSignal {
+};
+
+struct ContinueSignal {
+};
+
+struct BreakStmt : Stmt {
+  void execute(Environment &) override;
+};
+
+struct ContinueStmt : Stmt {
+  void execute(Environment &) override;
 };
 #endif

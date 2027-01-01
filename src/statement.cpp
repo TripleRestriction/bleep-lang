@@ -35,7 +35,21 @@ void WhileStmt::execute(Environment &env)
     if (!*cond_bool) {
       break;
     }
-    block->execute(env);
+
+    size_t saved = env.frame_count();
+    try {
+      block->execute(env);
+    } catch (const ContinueSignal &) {
+      while (env.frame_count() > saved) {
+        env.delete_crnt_frame(loc.line, loc.col);
+      }
+      continue;
+    } catch (const BreakSignal &) {
+      while (env.frame_count() > saved) {
+        env.delete_crnt_frame(loc.line, loc.col);
+      }
+      break;
+    }
   }
 }
 
@@ -162,4 +176,14 @@ void RetStmt::execute(Environment &env)
     throw TokenValue{std::monostate{}};
   }
   throw expr->eval(env);
+}
+
+void ContinueStmt::execute(Environment &)
+{
+  throw ContinueSignal{};
+}
+
+void BreakStmt::execute(Environment &)
+{
+  throw BreakSignal{};
 }

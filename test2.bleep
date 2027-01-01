@@ -1,9 +1,12 @@
-func fib(n){
-	if n <= 1{
-		return n
+var i = 0
+while true
+{
+	print i + "\n"
+	if i == 5
+	{
+		print "inside if\n"
+		break
 	}
-	return fib(n - 1) + fib(n - 2)
+	++i
 }
-
-print fib(30) + "\n"
-
+print i

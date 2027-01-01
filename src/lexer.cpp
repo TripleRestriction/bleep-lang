@@ -22,6 +22,7 @@ const std::unordered_map<std::string, TOKEN_TYPE> keywords = {
     {"const", TOKEN_TYPE::CONST}, {"for", TOKEN_TYPE::FOR},
     {"while", TOKEN_TYPE::WHILE}, {"var", TOKEN_TYPE::VAR},
     {"input", TOKEN_TYPE::INPUT}, {"return", TOKEN_TYPE::RETURN},
+    {"break", TOKEN_TYPE::BREAK}, {"continue", TOKEN_TYPE::CONTINUE},
 };
 
 Lexer::Lexer(const char *filename)
